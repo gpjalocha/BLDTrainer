@@ -1,0 +1,21 @@
+{
+  "name": "bldtrainer-multiplatform",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "pnpm --filter @bld/app dev",
+    "dev:lan": "pnpm --filter @bld/app dev:lan",
+    "build": "pnpm --filter @bld/app build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p packages/core && tsc -p packages/ble && tsc -p apps/app",
+    "sync:ios": "pnpm --filter @bld/app run sync:ios",
+    "sync:android": "pnpm --filter @bld/app run sync:android"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}

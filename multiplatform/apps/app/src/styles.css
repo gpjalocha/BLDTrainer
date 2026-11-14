@@ -1,0 +1,781 @@
+:root {
+  --bg: #0b0b0c;
+  --panel: #17181b;
+  --border: #2a2c31;
+  --text: #ececee;
+  --muted: #9a9ba1;
+  --accent: #ff8c00;
+  --ok: #1db954;
+  --warn: #e5342b;
+
+  /* ---- layout & sizing ------------------------------------------------
+     Every size and spacing decision the app makes in more than one place
+     lives here. Change a value once and it moves everywhere — the browser
+     build and both Capacitor shells share this one stylesheet, and no
+     component branches on platform for layout. (`platform.ts` branches only
+     on CAPABILITY — which BLE transport exists — never on how things look.)
+
+     One-off decorative literals are deliberately left inline: a 3px status
+     dot or a 50% radius is not part of a scale, and a token per pixel is
+     just the same 217 magic numbers with longer names. */
+  --page-x: 16px;
+  --page-top: 8px;
+  --page-bottom: 24px;
+  --gap-xs: 4px;
+  --gap-sm: 6px;
+  --gap: 8px;
+  --gap-md: 10px;
+  --gap-lg: 12px;
+  --panel-pad-y: 14px;
+  --panel-pad-x: 16px;
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --control-pad-y: 8px;
+  --control-pad-x: 14px;
+  --fs-micro: 10px;
+  --fs-tiny: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-base: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 19px;
+  --fs-2xl: 22px;
+  --fs-timer: 56px;
+  --fs-case: 64px;
+  /* Content column. The app was laid out for a phone and then simply stretched to whatever
+     width the browser had; on a desktop that put table rows a metre apart. */
+  --content-max: 900px;
+  /* The two screens that are genuinely side-by-side (the Solve tab's timer beside its times
+     table, and the reconstruction's player | solution | staircase) widen past that column —
+     see `.wide-level`. One column of reading material wants 900px; three panels do not. */
+  --level-max: 1220px;
+  --level-max-lg: 1420px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--fs-base)/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Capacitor: keep content clear of the notch and the home indicator. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+/* ---- top bar -------------------------------------------------------------
+   Brand and tabs in one sticky row. This started life as a phone tab bar docked
+   to the BOTTOM of the window, which is right in a native app and wrong on a web
+   page. The bar owns the top safe-area inset (body no longer pads for it) so its
+   background runs up under the notch instead of leaving a bare strip. */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(11, 11, 12, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: var(--gap-md);
+  padding: calc(var(--gap) + env(safe-area-inset-top)) var(--page-x) var(--gap);
+}
+
+.brand { display: flex; align-items: center; gap: var(--gap); flex: none; }
+.brand-icon { width: 26px; height: 26px; border-radius: var(--radius-sm); display: block; }
+.wordmark { font-size: var(--fs-lg); font-weight: 700; letter-spacing: -0.01em; }
+.platform-badge {
+  font-size: var(--fs-tiny); text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1px 6px;
+}
+
+.topnav { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.topnav button {
+  display: flex; align-items: center; gap: var(--gap-sm);
+  background: none; border: 1px solid transparent; border-radius: var(--radius);
+  color: var(--muted); font-size: var(--fs-sm);
+  padding: var(--gap-sm) var(--gap-md);
+}
+.topnav button:hover:not(.active) { color: var(--text); background: #1c1e22; }
+.topnav button.active { color: var(--accent); background: #221a10; border-color: #3a2a12; }
+.tabicon { width: 18px; height: 18px; flex: none; }
+/* A wifi fan is wide and flat; at equal height a square box makes it look undersized. */
+.tabicon.wide { width: 23px; }
+
+main {
+  flex: 1; width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--page-top) var(--page-x)
+           calc(var(--page-bottom) + env(safe-area-inset-bottom));
+}
+
+/* Narrow: the tabs take their own full-width row and spread evenly — the phone tab bar
+   again, just at the top of the page instead of the bottom.
+   NOTE the 640px is a literal on purpose: a media query cannot read a custom property
+   (`@media (max-width: var(…))` is invalid), so a token here would be a dead knob. */
+@media (max-width: 640px) {
+  .topbar-inner { gap: var(--gap-sm); padding-bottom: 0; }
+  .topnav { margin-left: 0; flex: 1 0 100%; gap: 0; }
+  .topnav button {
+    flex: 1; flex-direction: column; gap: 2px;
+    font-size: var(--fs-xs); padding: var(--gap-sm) 2px;
+    border-radius: 0; border-color: transparent;
+  }
+  .topnav button.active { background: none; border-bottom-color: var(--accent); }
+  .wordmark { font-size: var(--fs-base); }
+}
+.stack { display: flex; flex-direction: column; gap: var(--gap-lg); }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--panel-pad-y) var(--panel-pad-x);
+}
+.panel h2 { font-size: var(--fs-md); margin: 0 0 var(--gap-md); color: var(--muted); font-weight: 600; }
+
+.row { display: flex; flex-wrap: wrap; gap: var(--gap); align-items: center; }
+.row.space-between { justify-content: space-between; }
+
+button {
+  font: inherit;
+  background: #23252a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--control-pad-y) var(--control-pad-x);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: #3a3d44; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.link { background: none; border: none; color: var(--accent); padding: 0; }
+
+input {
+  font: inherit;
+  background: #0f1013;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--control-pad-y) var(--gap-md);
+  min-width: 190px;
+}
+
+.status { margin: 10px 0 0; color: var(--muted); }
+.status.ok { color: var(--ok); }
+.status.warning, .warning { color: var(--warn); }
+.hint { color: var(--muted); font-size: var(--fs-sm); margin: 10px 0 0; }
+.muted { color: var(--muted); font-size: var(--fs-sm); }
+
+.device-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--gap-sm); }
+.device-list button { width: 100%; text-align: left; display: flex; gap: 12px; align-items: baseline; }
+.device-name { flex: 1; }
+.device-mac, .device-rssi { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+
+.cube-net { margin: 12px 0; }
+
+.log {
+  margin: 10px 0 0;
+  max-height: 260px;
+  overflow: auto;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* Unported tabs are reachable but visibly provisional — a dot, not a dead control. */
+.topnav button.pending::after {
+  content: '';
+  display: block;
+  width: 3px; height: 3px;
+  margin: 3px auto 0;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+/* ---- shared controls ---------------------------------------------------- */
+
+select, input[type='text'], input:not([type]) {
+  font: inherit;
+  background: #23252a;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 7px var(--gap-md);
+}
+input.grow { flex: 1; min-width: 0; }
+h3 { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.05em;
+     color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+
+.field { display: flex; align-items: center; justify-content: space-between;
+         gap: var(--gap-md); padding: 6px 0; color: var(--muted); font-size: var(--fs-sm); }
+.field select { min-width: 130px; }
+.check { display: flex; align-items: center; gap: 8px; padding: 6px 0;
+         color: var(--muted); font-size: var(--fs-sm); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #17181b; font-weight: 600; }
+button.danger { color: var(--warn); }
+.warn-banner { color: var(--accent); font-size: 13px; margin: 0 0 4px; }
+.hint.ok { color: var(--ok); }
+.small { font-size: var(--fs-xs); }
+
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: none; border-radius: 0; background: transparent; padding: 7px 12px; }
+.seg button.on { background: var(--accent); color: #17181b; font-weight: 600; }
+/* The solve-type control: full width with equal thirds, so the three options read as the whole
+   choice rather than as three buttons that happen to sit together. `min-width: 0` lets a long
+   label ellipsize instead of forcing the panel wider than the column. */
+.seg-wide { display: flex; width: 100%; }
+.seg-wide button { flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 6px;
+                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.chip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap-sm); }
+.chip { border-radius: var(--radius-pill); padding: 6px 12px; font-size: var(--fs-sm); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #17181b; font-weight: 600; }
+
+.dock { position: sticky; bottom: 0; padding: 10px 0;
+        background: linear-gradient(transparent, var(--bg) 40%); }
+.dock button { width: 100%; padding: 12px; font-size: var(--fs-base); }
+
+/* ---- alg / stats tables ------------------------------------------------- */
+
+.algtable { display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
+.algrow { display: grid; grid-template-columns: 1fr 44px 56px 56px 56px;
+          align-items: center; gap: var(--gap-xs); padding: 3px 0;
+          border-bottom: 1px solid #1f2126; background: none; border-left: none;
+          border-right: none; border-top: none; text-align: left; color: inherit; }
+.algrow.head { position: sticky; top: 0; background: var(--panel); z-index: 1;
+               border-bottom: 1px solid var(--border); }
+.algrow.head .cell { color: var(--muted); font-size: var(--fs-tiny); text-transform: uppercase;
+                     letter-spacing: 0.05em; background: none; border: none; padding: 4px 0;
+                     cursor: pointer; text-align: right; }
+.algrow.head .cell.alg { text-align: left; }
+.algrow.tappable { cursor: pointer; }
+.algrow.tappable:hover { background: #1c1e22; }
+.cell { font-size: var(--fs-sm); }
+.cell.num { text-align: right; font-variant-numeric: tabular-nums; }
+.cell.alg { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.cell.alg .pair { font-weight: 600; letter-spacing: 0.03em; }
+.cell.alg .word { color: var(--muted); font-size: var(--fs-xs); overflow: hidden;
+                  text-overflow: ellipsis; white-space: nowrap; }
+button.chip-inline { background: none; border: none; padding: 2px 6px; border-radius: 6px;
+                     opacity: 0.4; }
+button.chip-inline.on { opacity: 1; }
+button.chip-inline.on .pair { color: var(--accent); }
+
+.tier-fast { color: var(--ok); }
+.tier-mid  { color: #e8c33a; }
+.tier-slow { color: var(--warn); }
+
+.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.summary > div { display: flex; flex-direction: column; gap: 2px; }
+.summary .k { color: var(--muted); font-size: var(--fs-tiny); text-transform: uppercase;
+              letter-spacing: 0.05em; }
+.summary .v { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+
+.chart { display: block; }
+.attempts { display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
+.attempt { display: flex; align-items: center; gap: 8px; padding: 6px 0;
+           border-bottom: 1px solid #1f2126; }
+.attempt .t { font-variant-numeric: tabular-nums; }
+
+/* ---- training session --------------------------------------------------- */
+
+.session { text-align: center; }
+.progress { height: 3px; background: #23252a; border-radius: 2px; margin: 10px 0 18px; }
+.progress > div { height: 100%; background: var(--accent); border-radius: 2px;
+                  transition: width 120ms linear; }
+.case { font-size: var(--fs-case); font-weight: 700; letter-spacing: 0.06em; line-height: 1.1; }
+.case-word { font-size: var(--fs-2xl); color: var(--muted); margin-top: 6px; }
+/* Fixed height: the letters must not jump when the alg appears. */
+.reveal { min-height: 26px; margin-top: 12px; color: var(--accent);
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-base); }
+.next { margin-top: 18px; color: var(--muted); font-size: var(--fs-sm); letter-spacing: 0.04em; }
+.last-time { margin-top: 10px; font-size: var(--fs-sm); }
+
+/* ---- settings ----------------------------------------------------------- */
+
+.buffers { display: flex; flex-wrap: wrap; gap: var(--gap-sm); align-items: center; }
+.buffer-chip { display: inline-flex; align-items: center; gap: var(--gap-xs);
+               border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 2px 4px 2px 6px; }
+.buffer-chip .name { font-weight: 600; font-size: var(--fs-sm); }
+.buffer-chip .badge { font-size: var(--fs-micro); text-transform: uppercase; color: var(--accent);
+                      letter-spacing: 0.05em; }
+.buffer-chip button { background: none; border: none; padding: 2px 4px; color: var(--muted);
+                      font-size: var(--fs-xs); }
+.buffer-chip button:disabled { opacity: 0.25; }
+.buffer-chip .rm { color: var(--warn); }
+select.add { padding: 4px 8px; font-size: var(--fs-xs); border-radius: var(--radius-pill); }
+
+.colors .k { width: 46px; color: var(--muted); font-size: var(--fs-xs); }
+.swatch { width: 26px; height: 26px; border-radius: 6px; border: 2px solid transparent;
+          padding: 0; }
+.swatch.on { border-color: var(--accent); }
+.swatch:disabled { opacity: 0.25; }
+.net-preview { margin-top: 12px; }
+
+.scheme-net { position: relative; margin: 12px 0; }
+.scheme-cell { position: absolute; border-radius: 3px; display: flex; align-items: center;
+               justify-content: center; font-size: var(--fs-xs); font-weight: 700; color: #111;
+               cursor: pointer; }
+.scheme-cell.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.letter-input { width: 48px; text-align: center; text-transform: uppercase; font-weight: 700; }
+.pair-input { width: 56px; text-align: center; text-transform: uppercase; font-weight: 700; }
+.preset-row { width: 100%; margin-bottom: 4px; }
+.confirm { border: 1px solid var(--accent); border-radius: var(--radius); padding: 10px; margin: 8px 0; }
+.confirm p { margin: 0 0 8px; font-size: var(--fs-sm); }
+
+.memo-list { display: flex; flex-direction: column; max-height: 55vh; overflow-y: auto; }
+.memo-row { display: flex; align-items: center; gap: 8px; padding: 4px 0;
+            border-bottom: 1px solid #1f2126; }
+.memo-row .pair { width: 34px; font-weight: 700; letter-spacing: 0.05em; }
+.memo-row .rm, .attempt .rm { background: none; border: none; color: var(--warn);
+                              font-size: 16px; padding: 2px 6px; }
+
+/* ---- solve tab ---------------------------------------------------------- */
+
+.stattable { display: flex; flex-direction: column; }
+.statrow { display: grid; grid-template-columns: 52px 1fr 1fr 1fr; align-items: baseline;
+           gap: var(--gap-sm); padding: 4px 0; border-bottom: 1px solid #1f2126; }
+/* All six stat columns at once, where iOS pages them three at a time — see `STAT_FIELDS`.
+   `minmax(0, 1fr)` rather than a bare `1fr`: a grid track's default minimum is its content, so
+   a cell carrying "DNF" over a "↓12.34" best line would push the row wider than the panel and
+   the whole table would overflow instead of the columns sharing what there is. The gap steps
+   down because six columns of tabular digits at the three-column gap do not fit a phone. */
+.stattable.six .statrow { grid-template-columns: 46px repeat(6, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 620px) {
+  .stattable.six .statrow { grid-template-columns: 34px repeat(6, minmax(0, 1fr)); gap: 3px; }
+  .stattable.six .statrow .v { font-size: var(--fs-sm); }
+  .stattable.six .statrow .k { font-size: var(--fs-micro); letter-spacing: 0; }
+  /* Six headers in a phone's width: "EXEC/ALG" and "FLUENCY" are wider than their own column
+     even at the smallest size, and a grid item that cannot shrink OVERFLOWS — the labels ran
+     into each other rather than the columns giving way. Dropping the uppercasing buys most of
+     the width back (it is the widest form of the same string), and letting the words break
+     buys the rest, so the header simply gets a second line instead of colliding. */
+  .stattable.six .statcol {
+    text-transform: none; padding: 2px 1px; justify-self: stretch; text-align: right;
+    /* `break-word`, not `anywhere`: the <wbr> the header renders after a slash is the break
+       this wants, and mid-word breaking is only the fallback for a title with none. */
+    overflow-wrap: break-word; line-height: 1.15;
+  }
+  /* The header row's cells align to the BOTTOM once one of them wraps to two lines — baseline
+     alignment on a two-line box lines its FIRST line up with the others' only line. */
+  .stattable.six .statrow.head { align-items: end; }
+}
+.statrow.head { border-bottom: 1px solid var(--border); }
+.statrow .k { color: var(--muted); font-size: var(--fs-tiny); text-transform: uppercase;
+              letter-spacing: 0.05em; }
+.statrow .v { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
+.statrow .best { display: block; color: var(--muted); font-size: var(--fs-micro); }
+.dnf { color: var(--warn); }
+
+/* The DNF result screen's "what went wrong" line. Orange, not red: the solve's own DNF is
+   already stated above it, and this is the help, not a second verdict. `pre-line` because the
+   localizer's hint carries an explicit second line pointing at the reconstruction. */
+.mistake-hint {
+  color: var(--accent); font-size: var(--fs-sm); text-align: center;
+  white-space: pre-line; max-width: 42ch;
+  /* The panel centres its TEXT, not its boxes — without the auto margins a 42ch paragraph is
+     centred type sitting in a block pinned to the left edge. */
+  margin: 6px auto 10px;
+}
+
+/* Tier highlights for the solve stats table — how the current value ranks against its own
+   history, at the user's percentile thresholds. Distinct from `.tier-fast/mid/slow`, which
+   are the Train and Stats tables' ABSOLUTE 2s/3s buckets and mean something else. */
+.statrow .v.st-bottom { color: var(--accent); }
+.statrow .v.st-middle { color: #e8c33a; }
+.statrow .v.st-top    { color: var(--ok); }
+
+/* A stat column header is a button: tapping it opens that stat's charts below the table. */
+.statcol {
+  background: none; border: 1px solid transparent; border-radius: var(--radius-sm);
+  padding: 2px 4px; font: inherit; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.05em; font-size: var(--fs-tiny); cursor: pointer;
+  /* Hug the label: as a grid item the button would otherwise stretch across the whole
+     column and its selected border would read as a text field. */
+  justify-self: end;
+}
+.statcol:hover { color: var(--text); }
+.statcol.on { color: var(--text); border-color: var(--accent); }
+
+.statchart { display: flex; flex-direction: column; gap: var(--gap-xs); }
+.statchart-head { display: flex; align-items: baseline; gap: var(--gap-sm); flex-wrap: wrap; }
+.statchart-title { font-size: var(--fs-tiny); font-weight: 600; color: var(--muted); }
+.statchart-legend { display: inline-flex; align-items: center; gap: 3px;
+                    font-size: var(--fs-micro); color: var(--accent); }
+.statchart-hint { margin-left: auto; font-size: var(--fs-micro); color: var(--muted); }
+.statchart-empty { color: var(--muted); font-size: var(--fs-xs); text-align: center;
+                   margin: var(--gap-lg) 0; }
+/* `touch-action: none` so dragging a divider does not scroll the page out from under it. */
+.statchart-svg { display: block; width: 100%; height: auto; touch-action: none;
+                 user-select: none; }
+.statchart-axis { fill: var(--muted); font-size: 8px; }
+.statchart-bubble { fill: var(--text); font-size: 9px; font-weight: 700;
+                    font-variant-numeric: tabular-nums; }
+
+.timerzone { text-align: center; user-select: none; touch-action: none;
+             min-height: 190px; display: flex; flex-direction: column;
+             align-items: center; justify-content: center; gap: var(--gap-sm);
+             transition: background 90ms linear, border-color 90ms linear; }
+/* Yellow while the finger settles, green once armed — the same two-stage hold as the app. */
+.timerzone.holding { background: #4a3c0c; border-color: #7a6413; }
+.timerzone.armed   { background: #14431f; border-color: var(--ok); }
+
+.timer { font-size: var(--fs-timer); font-weight: 700; font-variant-numeric: tabular-nums;
+         letter-spacing: -0.02em; }
+.result-time { font-size: 34px; font-variant-numeric: tabular-nums; margin: 6px 0; }
+
+.scramble { display: flex; flex-wrap: wrap; gap: var(--gap-sm) var(--gap-md); justify-content: center;
+            font-size: var(--fs-xl); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.scramble .token.matched { color: var(--ok); }
+.scramble .token.partial { color: #e8c33a; }
+.scramble .token.pending { color: var(--text); }
+/* Fixed height: a conditional hint here shoved the scramble up by a line the moment the user
+   made their first wrong turn — exactly while they were reading it. */
+.scramble-hint { min-height: 22px; margin-top: 14px; color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---- alg book column / sheet -------------------------------------------- */
+
+.algrow { grid-template-columns: 1fr 28px 40px 52px 52px 52px; }
+.cell.book { text-align: center; background: none; border: none; padding: 0; font-size: var(--fs-sm); }
+.bookicon { font-size: var(--fs-sm); filter: grayscale(1); opacity: 0.45; }
+.bookicon.ok { filter: none; opacity: 1; }
+.bookicon.needs { filter: none; opacity: 1; }
+/* Orange ring = something is waiting on the user; it outranks a set main alg. */
+.bookicon.needs::after {
+  content: ''; position: absolute; margin: -2px 0 0 -14px;
+  width: 16px; height: 16px; border: 1px solid var(--accent); border-radius: 50%;
+}
+.algrow-btn { display: flex; align-items: center; gap: 8px; width: 100%;
+              padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius);
+              background: #1c1e22; margin-bottom: 4px; text-align: left; color: inherit; }
+.algrow-btn.static { background: none; }
+.algrow-btn.mine { border-color: var(--accent); }
+.algrow-btn .mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                           font-size: var(--fs-sm); }
+.algrow-btn button.left { background: none; border: none; padding: 0; text-align: left; }
+.badge.star { color: var(--accent); font-size: var(--fs-micro); text-transform: uppercase; }
+.badge.alt { color: #1f6feb; font-size: var(--fs-micro); text-transform: uppercase; }
+.alglist { max-height: 55vh; overflow-y: auto; }
+.warn-text { color: var(--accent); }
+
+/* ---- Reconstruction ------------------------------------------------------ */
+
+/* The 3D player. `touch-action: none` so a drag rotates the cube instead of
+   scrolling the page on a phone. */
+.cube3d {
+  width: 100%;
+  display: block;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: grab;
+}
+.cube3d:active { cursor: grabbing; }
+
+.solution { display: flex; flex-direction: column; gap: 2px; }
+.solution-line {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  /* A long alg must scroll inside its own row rather than widening the page. */
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.solution-line.active { background: #23252b; }
+.solution-line .comment { color: var(--muted); }
+.solution-line .cancel { color: var(--accent); }
+
+/* Re-inserted taken-back moves, and the moves the DNF localizer blames. */
+.move-correction { color: var(--warn); font-weight: 600; }
+.move-blamed { color: #ffd60a; font-weight: 600; }
+
+/* Alg-type colours, shared by the solution comments and the execution graph so a row and its
+   band always read as the same thing. */
+.alg-edge { color: #1f6feb; }
+.alg-corner { color: #1db954; }
+.alg-parity { color: #a371f7; }
+.alg-twist { color: var(--accent); }
+.alg-mistake { color: var(--warn); }
+
+.exec-graph { width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+.exec-graph .band { fill: currentColor; opacity: 0.15; }
+/* The alternating tint: a lighter, less saturated variant rather than more alpha, so two
+   adjacent algs of the SAME type stay distinguishable on light and dark alike. Matches the
+   Swift `brightened()` — saturation x0.5, brightness x1.3. */
+.exec-graph .band.bright { opacity: 0.34; filter: saturate(0.5) brightness(1.3); }
+.exec-graph .band.pause { fill: #ff6ea9; opacity: 0.22; filter: none; }
+/* A step function wants hairlines and square corners: a thick round-jointed stroke rounds off
+   the very corners that ARE the data (each one is a move) and, at 2 units in a 320-unit
+   viewBox scaled up to the panel, drew them fatter still. `non-scaling-stroke` pins the width
+   to screen pixels so it stays a hairline whatever width the column ends up. */
+.exec-graph .stair { stroke: currentColor; stroke-width: 1.1; fill: none;
+  stroke-linejoin: miter; stroke-linecap: butt; vector-effect: non-scaling-stroke; }
+.exec-graph .grid { stroke: var(--border); stroke-width: 1; opacity: 0.45; }
+.exec-graph .tps-ref { stroke: var(--muted); stroke-width: 1; opacity: 0.7;
+  stroke-dasharray: 4 3; }
+.exec-graph .playhead { stroke: var(--accent); stroke-width: 1.5; opacity: 0.9; }
+.exec-graph .scrubline { stroke: #e9eaee; stroke-width: 1; opacity: 0.55; }
+.exec-graph .axis { stroke: var(--border); stroke-width: 1; }
+.exec-graph .axis-label { fill: var(--muted); font-size: 9px; }
+
+.stack.tight { gap: var(--gap-sm); }
+.exec-readout { align-items: center; gap: var(--gap-sm); min-height: 18px; }
+.exec-readout .dot { width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; flex: none; }
+.exec-readout .push-right { margin-left: auto; }
+.strong { font-weight: 700; }
+
+/* The Stats tab's case table: alg, book, N, ao5, TPS. */
+.algrow.statsrow { grid-template-columns: 1fr 28px 40px 52px 52px; }
+/* The alg cell is a button of its own here, since the book cell beside it is one too. */
+.algrow .cell.alg.rowopen { background: none; border: none; padding: 2px 0; text-align: left;
+                            color: inherit; cursor: pointer; }
+.algrow .cell.alg.rowopen:hover .pair { color: var(--accent); }
+
+/* The solve-history row: five data columns inside one tappable button, plus a delete cell that
+   must stay OUTSIDE it — a button nested in a button is markup browsers resolve by dropping the
+   inner one, which would make the row open the solve instead of deleting it. */
+.algrow.solverow { grid-template-columns: 1fr 28px; }
+.algrow.solverow .rowopen {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+  gap: var(--gap-xs); align-items: center; width: 100%;
+  background: none; border: none; padding: 0; text-align: left; color: inherit;
+}
+.algrow.solverow button.rowopen { cursor: pointer; }
+.algrow.solverow button.rowopen:hover { background: #1c1e22; }
+.algrow.solverow .rm { background: none; border: none; color: var(--warn);
+                       font-size: 16px; padding: 2px 6px; }
+
+/* A reconstruction row whose key carries several published algs: tappable, and outlined only
+   while the question is still open. Once answered it stays tappable but stops shouting. */
+.solution-line.pickable {
+  display: block; width: 100%; text-align: left;
+  background: none; border: 1px solid #2a2c31; cursor: pointer;
+}
+.solution-line.pickable:hover { background: #1c1e22; }
+.solution-line.pickable.asking { border-color: var(--accent); }
+
+/* ---- wide levels ---------------------------------------------------------
+   `main` caps every screen at --content-max and centres it, which is right for the reading
+   screens and wrong for the two that are laid out side by side. Those widen their OWN level
+   rather than `main` widening for every tab, so nothing else in the app moves.
+
+   The breakout is a symmetric negative margin, not a `100vw` width: `100vw` includes the
+   scrollbar, so it overflows by its width on every desktop that shows one. Negative margins
+   need a floor, which the media query provides — below it there is no room for the columns
+   anyway, so the layout stacks and the level stays inside the normal content column. Both
+   halves therefore live in the same query and can never disagree about when to switch. */
+@media (min-width: 1290px) {
+  /* `main` is border-box, so its CONTENT column is --content-max minus its own page padding;
+     the margin has to give that back as well, or every level lands 2 x --page-x short. */
+  .wide-level {
+    margin-inline: calc((var(--content-max) - var(--level-max)) / 2 - var(--page-x));
+  }
+
+  /* Times table on the left, timer and its stats on the right. */
+  .solve-layout {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: var(--gap-lg);
+    align-items: start;
+  }
+  /* Follows the page down: the timer is the tall half, and a table that scrolled away with it
+     would only be readable from the top of the page. The offset clears the sticky topbar (~50px
+     at this width) plus a gap — a literal for the same reason the 640px breakpoint is one, and
+     the only thing it costs if the bar's height ever changes is that gap. */
+  .solve-rail { position: sticky; top: 68px; }
+}
+
+/* A solve in progress is the only thing on screen — same reason the Swift app hides its tab
+   bar for the whole attempt. The rail is unmounted, so this only has to undo the grid. */
+.solve-layout.running { display: block; margin-inline: 0; }
+
+/* Narrow (phones, and the Capacitor shells): one column, table under the timer. `order` keeps
+   the timer above it without the markup having to change. */
+@media (max-width: 1289px) {
+  .solve-layout { display: flex; flex-direction: column; gap: var(--gap-lg); }
+  .solve-rail { order: 2; }
+  .solve-main { order: 1; }
+}
+
+/* ---- times table ---------------------------------------------------------
+   One row per solve with the rolling averages that ended on it — the complement of the stats
+   table above the scramble, which shows one window per row instead. Seven columns in a 340px
+   rail, so the type steps down and the digits are tabular; a proportional font makes a column
+   of times jitter horizontally as the digits change. */
+.algrow.timesrow {
+  grid-template-columns: 30px minmax(0, 1.15fr) repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+.algrow.timesrow .cell { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.algrow.timesrow .cell.alg { color: var(--muted); font-size: var(--fs-tiny); }
+.algrow.timesrow .cell.alg .pair { font-weight: 400; letter-spacing: 0; }
+/* Weight ONLY — a color here would outrank `.dnf` and `.tier-mid` on the very cell they exist
+   to mark, which is how the time column ended up rendering its DNFs in plain white. */
+.algrow.timesrow .cell.num.strong { font-weight: 600; }
+/* The header labels step down again — seven columns is already tight at phone width and
+   "AO12 MEMO EXEC" ran together — and are not sortable, so they take no pointer cursor:
+   the rows are chronological by definition. Sorting lives in the Stats tab's solve history. */
+.algrow.head.timesrow .cell { font-size: var(--fs-micro); cursor: default; }
+/* Taller than the default .algtable cap: this is the panel's whole content, not a section of
+   a longer screen, so it should fill the rail rather than stop two thirds of the way down.
+   `scrollbar-gutter` keeps the last column clear of an overlay scrollbar. */
+.timestable { max-height: min(70vh, 620px); scrollbar-gutter: stable; }
+/* A row is a <button> when it opens a reconstruction, so it needs the button chrome stripped
+   back to what the sibling <div> rows look like — a UA button brings its own border, radius,
+   background, centred text and inherited-but-not-quite font. */
+button.algrow.timesrow {
+  width: 100%; border: none; border-radius: 0; background: none;
+  font: inherit; color: inherit; text-align: left;
+  border-bottom: 1px solid #1f2126;
+}
+button.algrow.timesrow:hover { background: #1c1e22; }
+button.algrow.timesrow:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+/* ---- reconstruction layout -----------------------------------------------
+   Player | solution | staircase, in that order left to right. The three are one working area
+   rather than three sections to scroll past: the playhead highlights a solution row and draws
+   a cursor on the chart at the same instant, and dragging the chart drives the cube — none of
+   which is visible when two of the three are off screen.
+
+   The player column is deliberately the narrow one. Full width it rendered a canvas most of a
+   metre across for a cube drawn at a fixed fraction of the SHORTER side, so nearly all of it
+   was empty background. */
+@media (min-width: 1290px) {
+  .recon-columns {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 360px;
+    gap: var(--gap-lg);
+    align-items: start;
+  }
+  /* A legacy solve has no scramble to replay from, so there is no player to give a column to. */
+  .recon-columns.no-player { grid-template-columns: minmax(0, 1fr) 360px; }
+  /* A long solve should scroll inside its own column rather than leaving the other two
+     stranded at the top of a very tall row. */
+  .recon-solution .solution { max-height: min(64vh, 620px); overflow-y: auto; }
+}
+
+/* Extra room where there is extra room: the solution column takes all of it, since it is the
+   one whose content is genuinely variable-width. */
+@media (min-width: 1500px) {
+  .recon-level { --level-max: var(--level-max-lg); }
+}
+
+@media (max-width: 1289px) {
+  .recon-columns { display: flex; flex-direction: column; gap: var(--gap-lg); }
+}
+
+/* The player's own controls have to fit a 300px column: the transport row wraps, and the
+   scrub slider stops claiming the 190px minimum every other input in the app gets. */
+.recon-player .row { gap: var(--gap-sm); }
+.recon-player input[type='range'] { width: 100%; min-width: 0; }
+
+/* Backup import drop zone. Dropping a file on a page with no handler makes the browser
+   navigate to it — on a desktop that is the first thing anyone tries with a backup, and it
+   replaced the app with raw JSON. */
+.dropzone {
+  border: 1px dashed var(--border); border-radius: var(--radius); padding: 14px;
+  margin: 0 0 var(--gap-md); text-align: center;
+  color: var(--muted); font-size: var(--fs-sm);
+}
+.dropzone.over { border-color: var(--accent); color: var(--accent); background: #221a10; }
+
+/* ---- first-run setup guide -------------------------------------------
+   Replaces the tabs entirely until it is finished or skipped, so it owns
+   the whole content column and can afford prose widths the tabbed screens
+   cannot. */
+.onboard p { margin: 0 0 var(--gap-md); font-size: var(--fs-md); }
+.onboard p:last-child { margin-bottom: 0; }
+/* The app's global h3 is a small-caps section LABEL ("EDGES", "CORNERS"). These are
+   real headings on cards of prose, and shouting them reads badly at this size. */
+.onboard h3 {
+  margin: 0 0 var(--gap-sm); font-size: var(--fs-md);
+  text-transform: none; letter-spacing: 0; color: var(--text);
+}
+.onboard code { font-size: var(--fs-sm); background: #0f1013; padding: 1px 5px;
+                border-radius: var(--radius-sm); }
+
+/* A tinted aside. `.warn` is the orange accent, used for the two places the shipped defaults
+   are actively likely to be wrong for the reader. */
+.onboard .callout {
+  border-radius: var(--radius); padding: var(--gap-lg);
+  margin: 0 0 var(--gap-md); background: #1c1e22; border: 1px solid var(--border);
+}
+.onboard .callout h3 { color: var(--accent); }
+.onboard .callout p { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.onboard .callout.warn { background: #221a10; border-color: #3a2a12; }
+
+/* The two answers to the "used this before?" fork. The second is a real button because the
+   whole card is the answer; the first holds a file picker and cannot be one. */
+.onboard .choice-card {
+  display: block; width: 100%; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: var(--gap-lg); margin: 0 0 var(--gap-md); background: #1c1e22;
+}
+.onboard .choice-card p { margin: 0 0 var(--gap-md); }
+.onboard .choice-card p:last-child { margin-bottom: 0; }
+.onboard .choice-card.as-button { cursor: pointer; font: inherit; color: var(--text); }
+.onboard .choice-card.as-button:hover { border-color: var(--accent); }
+.onboard .choice-card .dropzone { margin-bottom: var(--gap-md); }
+
+.onboard .ok-heading { color: var(--ok); font-size: var(--fs-lg); }
+.onboard-summary {
+  margin: var(--gap-md) 0 var(--gap-lg);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.onboard-summary .summary-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  gap: var(--gap-lg); border-top: 1px solid var(--border); padding-top: 6px;
+}
+.onboard-summary .summary-row:first-child { border-top: none; padding-top: 0; }
+.onboard-summary dt { color: var(--muted); font-size: var(--fs-sm); }
+.onboard-summary dd { margin: 0; font-weight: 600; font-size: var(--fs-sm); text-align: right; }
+
+/* Sticky so Continue is reachable without scrolling past the lettering net or a long buffer
+   list — the steps vary a lot in height and the button must not move with them. */
+.onboard-nav {
+  position: sticky; bottom: 0;
+  display: flex; flex-direction: column; gap: var(--gap-md);
+  padding: var(--gap-lg) 0 calc(var(--gap-sm) + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 30%);
+}
+.onboard-nav .row { flex-wrap: nowrap; }
+.onboard-nav button.grow { flex: 1; }
+.onboard-dots { display: flex; gap: var(--gap-sm); justify-content: center; }
+.onboard-dots .dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--border);
+}
+.onboard-dots .dot.done { background: #6b4a12; }
+.onboard-dots .dot.on { background: var(--accent); }
+
+/* Training: a full-screen blink as each case completes — green within the repeat threshold,
+   red over it. Glanceable with both hands on the cube; it never takes a click. */
+.completion-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0;
+  animation: completion-flash 0.5s ease-out;
+}
+.completion-flash.under { background: #34c759; }
+.completion-flash.over { background: #ff3b30; }
+@keyframes completion-flash {
+  0% { opacity: 0; }
+  12% { opacity: 0.4; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .completion-flash { animation-duration: 0.3s; }
+}

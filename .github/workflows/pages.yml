@@ -1,0 +1,73 @@
+# Build the multiplatform web app and publish it to GitHub Pages.
+#
+# The same bundle is what Capacitor wraps for iOS and Android — the only difference is the
+# base path, which Pages needs because the site is served from /BLDTrainer/ rather than /.
+name: Deploy web app to Pages
+
+# MANUAL ONLY, deliberately. `actions/configure-pages` fails outright on a private repo —
+# Pages will not serve one on the free plan — so a `push` trigger did not make this workflow
+# "inert", it made it a red X on every commit touching multiplatform/**, for a deployment
+# nobody was waiting on: Cloudflare is the live host. Everything up to the Pages steps does
+# pass, so this is ready to run the moment it can. Restore the push trigger below if the repo
+# is ever opened up.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; queued runs supersede rather than race.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: multiplatform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: multiplatform/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # Tests gate the deploy: the golden-vector suites are what keep the web build and the
+      # Swift app agreeing about derived keys and cube state, and a silent divergence there
+      # would ship a build that cannot talk to the same cube.
+      - run: pnpm test
+
+      - run: pnpm typecheck
+
+      - name: Build
+        run: pnpm --filter @bld/app build
+        env:
+          VITE_BASE: /BLDTrainer/
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: multiplatform/apps/app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

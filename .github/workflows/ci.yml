@@ -1,0 +1,27 @@
+# Typecheck and test the multiplatform packages on every push and PR.
+name: CI
+
+on:
+  push:
+    paths: ['multiplatform/**', '.github/workflows/ci.yml']
+  pull_request:
+    paths: ['multiplatform/**', '.github/workflows/ci.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: multiplatform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: multiplatform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test

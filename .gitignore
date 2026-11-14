@@ -1,0 +1,38 @@
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+*.xcscmblueprint
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Xcode per-user data (keep the shared project, drop per-user UI state)
+xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Swift Package Manager (none used today, but safe defaults)
+.build/
+.swiftpm/
+
+# Claude Code local (machine-specific permissions/overrides, agent worktrees, runtime locks)
+.claude/settings.local.json
+.claude/worktrees/
+.claude/scheduled_tasks.lock
+
+# Vim swap files
+*.swp
+*.swo
+.claude/launch.json
+
+# Xcode per-machine workspace settings
+**/xcshareddata/WorkspaceSettings.xcsettings
+**/xcshareddata/swiftpm/
+
+# Personal memo-word list: import it in the app, never publish it
+Tools/memo_words.csv

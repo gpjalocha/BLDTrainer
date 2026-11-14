@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+# Capacitor native shells are generated; regenerate with `pnpm sync:ios` / `sync:android`.
+apps/app/ios/App/App/public/
+apps/app/android/app/src/main/assets/public/
+apps/app/src/generated/

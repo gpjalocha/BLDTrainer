@@ -1,0 +1,778 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A001 /* BLDTrainerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B001 /* BLDTrainerApp.swift */; };
+		A002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B002 /* ContentView.swift */; };
+		A003 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B003 /* ConnectView.swift */; };
+		A004 /* TrainingMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B004 /* TrainingMenuView.swift */; };
+		A005 /* TrainingSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B005 /* TrainingSessionView.swift */; };
+		A006 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B006 /* StatsView.swift */; };
+		A007 /* CubeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B007 /* CubeState.swift */; };
+		A008 /* BLDData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B008 /* BLDData.swift */; };
+		A009 /* BLDPairGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B009 /* BLDPairGenerator.swift */; };
+		A010 /* TrainingSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B010 /* TrainingSessionViewModel.swift */; };
+		A011 /* AESHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B011 /* AESHelper.swift */; };
+		A012 /* BluetoothManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012 /* BluetoothManager.swift */; };
+		A013 /* TimesStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B013 /* TimesStorage.swift */; };
+		A014 /* CubeNetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B015 /* CubeNetView.swift */; };
+		A015 /* CubeSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B016 /* CubeSolver.swift */; };
+		A016 /* SolveScrambleGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B017 /* SolveScrambleGenerator.swift */; };
+		A017 /* SolveSessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B018 /* SolveSessionViewModel.swift */; };
+		A018 /* SolveTimesStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B019 /* SolveTimesStorage.swift */; };
+		A019 /* SolveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B020 /* SolveView.swift */; };
+		A020 /* ScrambleProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = B021 /* ScrambleProgress.swift */; };
+		A021 /* CubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B022 /* CubeDriver.swift */; };
+		A022 /* MoyuCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B023 /* MoyuCubeDriver.swift */; };
+		A023 /* GanCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B024 /* GanCubeDriver.swift */; };
+		A024 /* GiikerCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B025 /* GiikerCubeDriver.swift */; };
+		A025 /* GoCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B026 /* GoCubeDriver.swift */; };
+		A026 /* MoyuMHCCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B027 /* MoyuMHCCubeDriver.swift */; };
+		A027 /* QiyiCubeDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B028 /* QiyiCubeDriver.swift */; };
+		A028 /* SolveAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B029 /* SolveAnalyzer.swift */; };
+		A045 /* CubeRenderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B046 /* CubeRenderModel.swift */; };
+		A046 /* CubeReconstructionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B047 /* CubeReconstructionView.swift */; };
+		A047 /* ReconstructionSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B048 /* ReconstructionSchedule.swift */; };
+		A029 /* SolveAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B030 /* SolveAnalysisView.swift */; };
+		A030 /* SolveHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B031 /* SolveHistoryView.swift */; };
+		A043 /* LoadingScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B044 /* LoadingScreenView.swift */; };
+		A031 /* SolveGraphStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = B032 /* SolveGraphStats.swift */; };
+		A032 /* SolveStatsGraphsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B033 /* SolveStatsGraphsView.swift */; };
+		A033 /* SolveStatDensityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B034 /* SolveStatDensityView.swift */; };
+		A034 /* ScreenWakeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B035 /* ScreenWakeManager.swift */; };
+		A035 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B036 /* SettingsView.swift */; };
+		A036 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B037 /* AppSettings.swift */; };
+		A037 /* AlgDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B038 /* AlgDatabase.swift */; };
+		A038 /* blddb_algs.json in Resources */ = {isa = PBXBuildFile; fileRef = B039 /* blddb_algs.json */; };
+		A039 /* CubeOrientation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B040 /* CubeOrientation.swift */; };
+		A040 /* SchemeSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B041 /* SchemeSettingsViews.swift */; };
+		A044 /* UserAlgStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B045 /* UserAlgStore.swift */; };
+		A048 /* CustomAlgSpelling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B049 /* CustomAlgSpelling.swift */; };
+		A049 /* UserCustomAlgStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B050 /* UserCustomAlgStore.swift */; };
+		A050 /* AddCustomAlgView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B051 /* AddCustomAlgView.swift */; };
+		A041 /* SolveMistakeDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B042 /* SolveMistakeDetector.swift */; };
+		A042 /* SolveMistakeLocalizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B043 /* SolveMistakeLocalizer.swift */; };
+		A051 /* MoveTokenAlgebra.swift in Sources */ = {isa = PBXBuildFile; fileRef = B052 /* MoveTokenAlgebra.swift */; };
+		A062 /* MoveShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = B063 /* MoveShortcut.swift */; };
+		A063 /* SolveTimesTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = B064 /* SolveTimesTable.swift */; };
+		A064 /* SolveTimesTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B065 /* SolveTimesTableView.swift */; };
+		A052 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B053 /* Assets.xcassets */; };
+		A053 /* ConnectTabIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B054 /* ConnectTabIcon.swift */; };
+		A054 /* BackupTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B055 /* BackupTransfer.swift */; };
+		A055 /* DataTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B056 /* DataTransferView.swift */; };
+		A056 /* MemoWordsCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = B057 /* MemoWordsCSV.swift */; };
+		A057 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B058 /* OnboardingView.swift */; };
+		A058 /* DebugLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B059 /* DebugLog.swift */; };
+		A059 /* DiagnosticsLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B060 /* DiagnosticsLog.swift */; };
+		A060 /* DiagnosticsLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B061 /* DiagnosticsLogView.swift */; };
+		A065 /* AcknowledgementsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B066 /* AcknowledgementsView.swift */; };
+		A066 /* GPL-3.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = B067 /* GPL-3.0.txt */; };
+		A061 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B062 /* PrivacyInfo.xcprivacy */; };
+		E001 /* TestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C001 /* TestHelpers.swift */; };
+		E002 /* MockCubeDriverDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C002 /* MockCubeDriverDelegate.swift */; };
+		E003 /* GanCubeDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C003 /* GanCubeDriverTests.swift */; };
+		E004 /* MoyuCubeDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C004 /* MoyuCubeDriverTests.swift */; };
+		E005 /* ScrambleProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C005 /* ScrambleProgressTests.swift */; };
+		E006 /* SolveAnalyzerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C006 /* SolveAnalyzerTests.swift */; };
+		E007 /* SolveMistakeDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C007 /* SolveMistakeDetectorTests.swift */; };
+		E008 /* CubeRenderModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C008 /* CubeRenderModelTests.swift */; };
+		E009 /* ReconstructionScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C009 /* ReconstructionScheduleTests.swift */; };
+		E010 /* CustomAlgSpellingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010 /* CustomAlgSpellingTests.swift */; };
+		E011 /* BackupTransferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C011 /* BackupTransferTests.swift */; };
+		E012 /* MemoWordsCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C012 /* MemoWordsCSVTests.swift */; };
+		E013 /* LetterSchemePresetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C013 /* LetterSchemePresetTests.swift */; };
+		E014 /* GiikerCubeDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C014 /* GiikerCubeDriverTests.swift */; };
+		E015 /* DiagnosticsLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C015 /* DiagnosticsLogTests.swift */; };
+		E016 /* SolveTimesTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C016 /* SolveTimesTableTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		TESTPROXY /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PROJECT /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TARGET;
+			remoteInfo = BLDTrainer;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B001 /* BLDTrainerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLDTrainerApp.swift; sourceTree = "<group>"; };
+		B002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B003 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
+		B004 /* TrainingMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingMenuView.swift; sourceTree = "<group>"; };
+		B005 /* TrainingSessionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSessionView.swift; sourceTree = "<group>"; };
+		B006 /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		B007 /* CubeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeState.swift; sourceTree = "<group>"; };
+		B008 /* BLDData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLDData.swift; sourceTree = "<group>"; };
+		B009 /* BLDPairGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BLDPairGenerator.swift; sourceTree = "<group>"; };
+		B010 /* TrainingSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingSessionViewModel.swift; sourceTree = "<group>"; };
+		B011 /* AESHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AESHelper.swift; sourceTree = "<group>"; };
+		B012 /* BluetoothManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BluetoothManager.swift; sourceTree = "<group>"; };
+		B013 /* TimesStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimesStorage.swift; sourceTree = "<group>"; };
+		B014 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B015 /* CubeNetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeNetView.swift; sourceTree = "<group>"; };
+		B016 /* CubeSolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeSolver.swift; sourceTree = "<group>"; };
+		B017 /* SolveScrambleGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveScrambleGenerator.swift; sourceTree = "<group>"; };
+		B018 /* SolveSessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveSessionViewModel.swift; sourceTree = "<group>"; };
+		B019 /* SolveTimesStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveTimesStorage.swift; sourceTree = "<group>"; };
+		B020 /* SolveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveView.swift; sourceTree = "<group>"; };
+		B021 /* ScrambleProgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrambleProgress.swift; sourceTree = "<group>"; };
+		B022 /* CubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeDriver.swift; sourceTree = "<group>"; };
+		B023 /* MoyuCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoyuCubeDriver.swift; sourceTree = "<group>"; };
+		B024 /* GanCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GanCubeDriver.swift; sourceTree = "<group>"; };
+		B025 /* GiikerCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiikerCubeDriver.swift; sourceTree = "<group>"; };
+		B026 /* GoCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoCubeDriver.swift; sourceTree = "<group>"; };
+		B027 /* MoyuMHCCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoyuMHCCubeDriver.swift; sourceTree = "<group>"; };
+		B028 /* QiyiCubeDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QiyiCubeDriver.swift; sourceTree = "<group>"; };
+		B029 /* SolveAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveAnalyzer.swift; sourceTree = "<group>"; };
+		B046 /* CubeRenderModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeRenderModel.swift; sourceTree = "<group>"; };
+		B047 /* CubeReconstructionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeReconstructionView.swift; sourceTree = "<group>"; };
+		B048 /* ReconstructionSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReconstructionSchedule.swift; sourceTree = "<group>"; };
+		B030 /* SolveAnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveAnalysisView.swift; sourceTree = "<group>"; };
+		B031 /* SolveHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveHistoryView.swift; sourceTree = "<group>"; };
+		B044 /* LoadingScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingScreenView.swift; sourceTree = "<group>"; };
+		B032 /* SolveGraphStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveGraphStats.swift; sourceTree = "<group>"; };
+		B033 /* SolveStatsGraphsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveStatsGraphsView.swift; sourceTree = "<group>"; };
+		B034 /* SolveStatDensityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveStatDensityView.swift; sourceTree = "<group>"; };
+		B035 /* ScreenWakeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenWakeManager.swift; sourceTree = "<group>"; };
+		B036 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B037 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		B038 /* AlgDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlgDatabase.swift; sourceTree = "<group>"; };
+		B039 /* blddb_algs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = blddb_algs.json; sourceTree = "<group>"; };
+		B040 /* CubeOrientation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeOrientation.swift; sourceTree = "<group>"; };
+		B041 /* SchemeSettingsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemeSettingsViews.swift; sourceTree = "<group>"; };
+		B045 /* UserAlgStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserAlgStore.swift; sourceTree = "<group>"; };
+		B049 /* CustomAlgSpelling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomAlgSpelling.swift; sourceTree = "<group>"; };
+		B050 /* UserCustomAlgStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserCustomAlgStore.swift; sourceTree = "<group>"; };
+		B052 /* MoveTokenAlgebra.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveTokenAlgebra.swift; sourceTree = "<group>"; };
+		B063 /* MoveShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveShortcut.swift; sourceTree = "<group>"; };
+		B064 /* SolveTimesTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveTimesTable.swift; sourceTree = "<group>"; };
+		B065 /* SolveTimesTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveTimesTableView.swift; sourceTree = "<group>"; };
+		B051 /* AddCustomAlgView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddCustomAlgView.swift; sourceTree = "<group>"; };
+		B042 /* SolveMistakeDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveMistakeDetector.swift; sourceTree = "<group>"; };
+		B043 /* SolveMistakeLocalizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveMistakeLocalizer.swift; sourceTree = "<group>"; };
+		B054 /* ConnectTabIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectTabIcon.swift; sourceTree = "<group>"; };
+		B055 /* BackupTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupTransfer.swift; sourceTree = "<group>"; };
+		B056 /* DataTransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataTransferView.swift; sourceTree = "<group>"; };
+		B057 /* MemoWordsCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoWordsCSV.swift; sourceTree = "<group>"; };
+		B058 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		B059 /* DebugLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLog.swift; sourceTree = "<group>"; };
+		B060 /* DiagnosticsLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsLog.swift; sourceTree = "<group>"; };
+		B061 /* DiagnosticsLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsLogView.swift; sourceTree = "<group>"; };
+		B066 /* AcknowledgementsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcknowledgementsView.swift; sourceTree = "<group>"; };
+		B067 /* GPL-3.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "GPL-3.0.txt"; sourceTree = "<group>"; };
+		B053 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B062 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C001 /* TestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHelpers.swift; sourceTree = "<group>"; };
+		C002 /* MockCubeDriverDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockCubeDriverDelegate.swift; sourceTree = "<group>"; };
+		C003 /* GanCubeDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GanCubeDriverTests.swift; sourceTree = "<group>"; };
+		C004 /* MoyuCubeDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoyuCubeDriverTests.swift; sourceTree = "<group>"; };
+		C005 /* ScrambleProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrambleProgressTests.swift; sourceTree = "<group>"; };
+		C006 /* SolveAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveAnalyzerTests.swift; sourceTree = "<group>"; };
+		C007 /* SolveMistakeDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveMistakeDetectorTests.swift; sourceTree = "<group>"; };
+		C008 /* CubeRenderModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CubeRenderModelTests.swift; sourceTree = "<group>"; };
+		C009 /* ReconstructionScheduleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReconstructionScheduleTests.swift; sourceTree = "<group>"; };
+		C010 /* CustomAlgSpellingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomAlgSpellingTests.swift; sourceTree = "<group>"; };
+		C011 /* BackupTransferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupTransferTests.swift; sourceTree = "<group>"; };
+		C012 /* MemoWordsCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoWordsCSVTests.swift; sourceTree = "<group>"; };
+		C013 /* LetterSchemePresetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterSchemePresetTests.swift; sourceTree = "<group>"; };
+		C014 /* GiikerCubeDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiikerCubeDriverTests.swift; sourceTree = "<group>"; };
+		C015 /* DiagnosticsLogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsLogTests.swift; sourceTree = "<group>"; };
+		C016 /* SolveTimesTableTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolveTimesTableTests.swift; sourceTree = "<group>"; };
+		PROD /* BLDTrainer.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BLDTrainer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		TESTPROD /* BLDTrainerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BLDTrainerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FRAMEWORKPHASE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		TESTFRAMEWORKPHASE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		APPGROUP /* BLDTrainer */ = {
+			isa = PBXGroup;
+			children = (
+				B001 /* BLDTrainerApp.swift */,
+				B014 /* Info.plist */,
+				B062 /* PrivacyInfo.xcprivacy */,
+				B053 /* Assets.xcassets */,
+				VIEWS /* Views */,
+				MODELS /* Models */,
+				SERVICES /* Services */,
+				RESOURCES /* Resources */,
+			);
+			path = BLDTrainer;
+			sourceTree = "<group>";
+		};
+		CUBEDRIVERS /* CubeDrivers */ = {
+			isa = PBXGroup;
+			children = (
+				B022 /* CubeDriver.swift */,
+				B023 /* MoyuCubeDriver.swift */,
+				B024 /* GanCubeDriver.swift */,
+				B025 /* GiikerCubeDriver.swift */,
+				B026 /* GoCubeDriver.swift */,
+				B027 /* MoyuMHCCubeDriver.swift */,
+				B028 /* QiyiCubeDriver.swift */,
+			);
+			path = CubeDrivers;
+			sourceTree = "<group>";
+		};
+		MODELS /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				B007 /* CubeState.swift */,
+				B008 /* BLDData.swift */,
+				B009 /* BLDPairGenerator.swift */,
+				B010 /* TrainingSessionViewModel.swift */,
+				B016 /* CubeSolver.swift */,
+				B017 /* SolveScrambleGenerator.swift */,
+				B018 /* SolveSessionViewModel.swift */,
+				B021 /* ScrambleProgress.swift */,
+				B029 /* SolveAnalyzer.swift */,
+				B046 /* CubeRenderModel.swift */,
+				B048 /* ReconstructionSchedule.swift */,
+				B032 /* SolveGraphStats.swift */,
+				B040 /* CubeOrientation.swift */,
+				B049 /* CustomAlgSpelling.swift */,
+				B042 /* SolveMistakeDetector.swift */,
+				B043 /* SolveMistakeLocalizer.swift */,
+				B052 /* MoveTokenAlgebra.swift */,
+				B063 /* MoveShortcut.swift */,
+				B064 /* SolveTimesTable.swift */,
+				B057 /* MemoWordsCSV.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		PRODGROUP /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				PROD /* BLDTrainer.app */,
+				TESTPROD /* BLDTrainerTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ROOT = {
+			isa = PBXGroup;
+			children = (
+				APPGROUP /* BLDTrainer */,
+				TESTGROUP /* BLDTrainerTests */,
+				PRODGROUP /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		RESOURCES /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				B039 /* blddb_algs.json */,
+				B067 /* GPL-3.0.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		SERVICES /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				B011 /* AESHelper.swift */,
+				B012 /* BluetoothManager.swift */,
+				B013 /* TimesStorage.swift */,
+				B019 /* SolveTimesStorage.swift */,
+				B035 /* ScreenWakeManager.swift */,
+				B037 /* AppSettings.swift */,
+				B038 /* AlgDatabase.swift */,
+				B045 /* UserAlgStore.swift */,
+				B050 /* UserCustomAlgStore.swift */,
+				B055 /* BackupTransfer.swift */,
+				B059 /* DebugLog.swift */,
+				B060 /* DiagnosticsLog.swift */,
+				CUBEDRIVERS /* CubeDrivers */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		TESTGROUP /* BLDTrainerTests */ = {
+			isa = PBXGroup;
+			children = (
+				C001 /* TestHelpers.swift */,
+				C002 /* MockCubeDriverDelegate.swift */,
+				C003 /* GanCubeDriverTests.swift */,
+				C004 /* MoyuCubeDriverTests.swift */,
+				C005 /* ScrambleProgressTests.swift */,
+				C006 /* SolveAnalyzerTests.swift */,
+				C007 /* SolveMistakeDetectorTests.swift */,
+				C008 /* CubeRenderModelTests.swift */,
+				C009 /* ReconstructionScheduleTests.swift */,
+				C010 /* CustomAlgSpellingTests.swift */,
+				C011 /* BackupTransferTests.swift */,
+				C012 /* MemoWordsCSVTests.swift */,
+				C015 /* DiagnosticsLogTests.swift */,
+				C016 /* SolveTimesTableTests.swift */,
+				C013 /* LetterSchemePresetTests.swift */,
+				C014 /* GiikerCubeDriverTests.swift */,
+			);
+			path = BLDTrainerTests;
+			sourceTree = "<group>";
+		};
+		VIEWS /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				B002 /* ContentView.swift */,
+				B003 /* ConnectView.swift */,
+				B054 /* ConnectTabIcon.swift */,
+				B056 /* DataTransferView.swift */,
+				B061 /* DiagnosticsLogView.swift */,
+				B066 /* AcknowledgementsView.swift */,
+				B004 /* TrainingMenuView.swift */,
+				B005 /* TrainingSessionView.swift */,
+				B006 /* StatsView.swift */,
+				B015 /* CubeNetView.swift */,
+				B047 /* CubeReconstructionView.swift */,
+				B020 /* SolveView.swift */,
+				B030 /* SolveAnalysisView.swift */,
+				B031 /* SolveHistoryView.swift */,
+				B065 /* SolveTimesTableView.swift */,
+				B044 /* LoadingScreenView.swift */,
+				B051 /* AddCustomAlgView.swift */,
+				B033 /* SolveStatsGraphsView.swift */,
+				B034 /* SolveStatDensityView.swift */,
+				B036 /* SettingsView.swift */,
+				B041 /* SchemeSettingsViews.swift */,
+				B058 /* OnboardingView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		TARGET /* BLDTrainer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CFGLIST /* Build configuration list for PBXNativeTarget "BLDTrainer" */;
+			buildPhases = (
+				SOURCEPHASE /* Sources */,
+				FRAMEWORKPHASE /* Frameworks */,
+				RESOURCEPHASE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BLDTrainer;
+			productName = BLDTrainer;
+			productReference = PROD /* BLDTrainer.app */;
+			productType = "com.apple.product-type.application";
+		};
+		TESTTARGET /* BLDTrainerTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = TESTCFGLIST /* Build configuration list for PBXNativeTarget "BLDTrainerTests" */;
+			buildPhases = (
+				TESTSOURCEPHASE /* Sources */,
+				TESTFRAMEWORKPHASE /* Frameworks */,
+				TESTRESOURCEPHASE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				TESTDEP /* PBXTargetDependency */,
+			);
+			name = BLDTrainerTests;
+			productName = BLDTrainerTests;
+			productReference = TESTPROD /* BLDTrainerTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		PROJECT /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					TARGET = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					TESTTARGET = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = TARGET;
+					};
+				};
+			};
+			buildConfigurationList = PROJCFGLIST /* Build configuration list for PBXProject "BLDTrainer" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = ROOT;
+			productRefGroup = PRODGROUP /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				TARGET /* BLDTrainer */,
+				TESTTARGET /* BLDTrainerTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		RESOURCEPHASE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A038 /* blddb_algs.json in Resources */,
+				A066 /* GPL-3.0.txt in Resources */,
+				A052 /* Assets.xcassets in Resources */,
+				A061 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		TESTRESOURCEPHASE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		SOURCEPHASE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A001 /* BLDTrainerApp.swift in Sources */,
+				A002 /* ContentView.swift in Sources */,
+				A003 /* ConnectView.swift in Sources */,
+				A004 /* TrainingMenuView.swift in Sources */,
+				A005 /* TrainingSessionView.swift in Sources */,
+				A006 /* StatsView.swift in Sources */,
+				A007 /* CubeState.swift in Sources */,
+				A008 /* BLDData.swift in Sources */,
+				A009 /* BLDPairGenerator.swift in Sources */,
+				A010 /* TrainingSessionViewModel.swift in Sources */,
+				A011 /* AESHelper.swift in Sources */,
+				A012 /* BluetoothManager.swift in Sources */,
+				A013 /* TimesStorage.swift in Sources */,
+				A014 /* CubeNetView.swift in Sources */,
+				A046 /* CubeReconstructionView.swift in Sources */,
+				A015 /* CubeSolver.swift in Sources */,
+				A016 /* SolveScrambleGenerator.swift in Sources */,
+				A017 /* SolveSessionViewModel.swift in Sources */,
+				A018 /* SolveTimesStorage.swift in Sources */,
+				A019 /* SolveView.swift in Sources */,
+				A020 /* ScrambleProgress.swift in Sources */,
+				A028 /* SolveAnalyzer.swift in Sources */,
+				A045 /* CubeRenderModel.swift in Sources */,
+				A047 /* ReconstructionSchedule.swift in Sources */,
+				A041 /* SolveMistakeDetector.swift in Sources */,
+				A042 /* SolveMistakeLocalizer.swift in Sources */,
+				A051 /* MoveTokenAlgebra.swift in Sources */,
+				A062 /* MoveShortcut.swift in Sources */,
+				A063 /* SolveTimesTable.swift in Sources */,
+				A064 /* SolveTimesTableView.swift in Sources */,
+				A056 /* MemoWordsCSV.swift in Sources */,
+				A053 /* ConnectTabIcon.swift in Sources */,
+				A054 /* BackupTransfer.swift in Sources */,
+				A058 /* DebugLog.swift in Sources */,
+				A059 /* DiagnosticsLog.swift in Sources */,
+				A060 /* DiagnosticsLogView.swift in Sources */,
+				A065 /* AcknowledgementsView.swift in Sources */,
+				A055 /* DataTransferView.swift in Sources */,
+				A029 /* SolveAnalysisView.swift in Sources */,
+				A030 /* SolveHistoryView.swift in Sources */,
+				A043 /* LoadingScreenView.swift in Sources */,
+				A031 /* SolveGraphStats.swift in Sources */,
+				A032 /* SolveStatsGraphsView.swift in Sources */,
+				A033 /* SolveStatDensityView.swift in Sources */,
+				A034 /* ScreenWakeManager.swift in Sources */,
+				A035 /* SettingsView.swift in Sources */,
+				A036 /* AppSettings.swift in Sources */,
+				A037 /* AlgDatabase.swift in Sources */,
+				A044 /* UserAlgStore.swift in Sources */,
+				A048 /* CustomAlgSpelling.swift in Sources */,
+				A049 /* UserCustomAlgStore.swift in Sources */,
+				A050 /* AddCustomAlgView.swift in Sources */,
+				A039 /* CubeOrientation.swift in Sources */,
+				A040 /* SchemeSettingsViews.swift in Sources */,
+				A057 /* OnboardingView.swift in Sources */,
+				A021 /* CubeDriver.swift in Sources */,
+				A022 /* MoyuCubeDriver.swift in Sources */,
+				A023 /* GanCubeDriver.swift in Sources */,
+				A024 /* GiikerCubeDriver.swift in Sources */,
+				A025 /* GoCubeDriver.swift in Sources */,
+				A026 /* MoyuMHCCubeDriver.swift in Sources */,
+				A027 /* QiyiCubeDriver.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		TESTSOURCEPHASE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E001 /* TestHelpers.swift in Sources */,
+				E002 /* MockCubeDriverDelegate.swift in Sources */,
+				E003 /* GanCubeDriverTests.swift in Sources */,
+				E004 /* MoyuCubeDriverTests.swift in Sources */,
+				E005 /* ScrambleProgressTests.swift in Sources */,
+				E006 /* SolveAnalyzerTests.swift in Sources */,
+				E007 /* SolveMistakeDetectorTests.swift in Sources */,
+				E008 /* CubeRenderModelTests.swift in Sources */,
+				E009 /* ReconstructionScheduleTests.swift in Sources */,
+				E010 /* CustomAlgSpellingTests.swift in Sources */,
+				E011 /* BackupTransferTests.swift in Sources */,
+				E012 /* MemoWordsCSVTests.swift in Sources */,
+				E015 /* DiagnosticsLogTests.swift in Sources */,
+				E016 /* SolveTimesTableTests.swift in Sources */,
+				E013 /* LetterSchemePresetTests.swift in Sources */,
+				E014 /* GiikerCubeDriverTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		TESTDEP /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = TARGET /* BLDTrainer */;
+			targetProxy = TESTPROXY /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		PROJDBG /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		PROJREL /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		TESTDBG /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 2R2KHZGAGM;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bldtrainer.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BLDTrainer.app/BLDTrainer";
+			};
+			name = Debug;
+		};
+		TESTREL /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_TEAM = 2R2KHZGAGM;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bldtrainer.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/BLDTrainer.app/BLDTrainer";
+			};
+			name = Release;
+		};
+		TGTDBG /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = 2R2KHZGAGM;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BLDTrainer/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bldtrainer.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		TGTREL /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10;
+				DEVELOPMENT_ASSET_PATHS = "";
+				DEVELOPMENT_TEAM = 2R2KHZGAGM;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BLDTrainer/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bldtrainer.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CFGLIST /* Build configuration list for PBXNativeTarget "BLDTrainer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TGTDBG /* Debug */,
+				TGTREL /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		PROJCFGLIST /* Build configuration list for PBXProject "BLDTrainer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				PROJDBG /* Debug */,
+				PROJREL /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		TESTCFGLIST /* Build configuration list for PBXNativeTarget "BLDTrainerTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				TESTDBG /* Debug */,
+				TESTREL /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = PROJECT /* Project object */;
+}
