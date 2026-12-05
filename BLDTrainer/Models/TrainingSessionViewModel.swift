@@ -29,8 +29,9 @@ struct TrainingConfig {
     var paritySwap: String = "UF-UR"
     var parityOrder: SolveOrder = .ceec
     /// Learning mode (every mode except corner/edge marathon): times are NOT recorded, and the
-    /// case's main alg (`UserAlgStore`) is revealed after `learningRevealDelay` seconds without
-    /// a move. The menu only allows it once every trained case has a main alg.
+    /// case's main alg (`UserAlgStore`) is revealed once the user stalls: `learningRevealDelay`
+    /// seconds with no reaction to the case, or `learningStallDelay` seconds after their last
+    /// move. The menu only allows it once every trained case has a main alg.
     var learningMode: Bool = false
     /// What the session shows for each case: the letters, the memo word, or both.
     var display: PairDisplay = .both
@@ -41,6 +42,11 @@ struct TrainingConfig {
 
     /// How long learning mode waits for the first move before showing the alg.
     static let learningRevealDelay: Double = 3
+    /// How long learning mode waits after the most recent move before showing the alg: a
+    /// user who started turning and then got stuck mid-alg needs it just as much as one who
+    /// never started. Longer than `learningRevealDelay` because a short pause to think
+    /// between moves is normal execution, not a request for help.
+    static let learningStallDelay: Double = 5
 
     enum TrainingMode: String { case single, marathon }
 
@@ -430,7 +436,8 @@ final class TrainingSessionViewModel: ObservableObject {
         pairMoves = []
         moveCountAtStart = bluetooth.moveCount
         phase = .showingPair
-        scheduleRevealIfLearning()
+        cancelReveal()
+        scheduleRevealIfLearning(after: TrainingConfig.learningRevealDelay)
 
         // Start listening to moves IMMEDIATELY - no delay
         // This ensures we catch the first move without lag
@@ -439,13 +446,18 @@ final class TrainingSessionViewModel: ObservableObject {
     
     // MARK: - Learning mode
 
-    /// Arms the "show me the alg" reveal for the pair just displayed: after
-    /// `TrainingConfig.learningRevealDelay` seconds with no move, the case's main alg
-    /// (`UserAlgStore`, keyed by the pair's expected state) appears. The first move cancels
-    /// the pending reveal — but once shown, the alg stays for the rest of the pair.
-    private func scheduleRevealIfLearning() {
-        cancelReveal()
-        guard config.learningMode, currentPairIndex < expectedStates.count else { return }
+    /// (Re)arms the "show me the alg" reveal for the current pair: after `delay` seconds with
+    /// no move, the case's main alg (`UserAlgStore`, keyed by the pair's expected state)
+    /// appears. Armed with `learningRevealDelay` when the pair is shown and re-armed with
+    /// `learningStallDelay` on every move, so it is an inactivity timer — the alg shows
+    /// whenever the user stops turning, before OR after their first move. (It used to be
+    /// cancelled for good by the first move, so a user who turned a few moves and then got
+    /// stuck never saw it.) Once shown, the alg stays for the rest of the pair.
+    private func scheduleRevealIfLearning(after delay: Double) {
+        revealTask?.cancel()
+        revealTask = nil
+        guard config.learningMode, revealedAlg == nil, isActive, !isPaused,
+              currentPairIndex < expectedStates.count else { return }
         let caseKey = AlgDatabase.stateKey(expectedStates[currentPairIndex])
         guard let alg = UserAlgStore.shared.mainAlg(forCase: caseKey) else { return }
         let index = currentPairIndex
@@ -454,7 +466,7 @@ final class TrainingSessionViewModel: ObservableObject {
         // without a Sendable-closure escape hatch.
         revealTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds:
-                UInt64(TrainingConfig.learningRevealDelay * 1_000_000_000))
+                UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, let self, self.isActive,
                   self.currentPairIndex == index else { return }
             self.revealedAlg = alg
@@ -491,6 +503,9 @@ final class TrainingSessionViewModel: ObservableObject {
             }
             return
         }
+        // Every move — the shortcut gestures' included — restarts the reveal's inactivity
+        // clock (`pauseSession` below cancels it again for D4).
+        scheduleRevealIfLearning(after: TrainingConfig.learningStallDelay)
         if shortcuts.consumeQuadEitherDirection(face: "U") {
             resetCurrentCase()
             return
@@ -504,12 +519,6 @@ final class TrainingSessionViewModel: ObservableObject {
         if firstMoveTime == nil {
             firstMoveTime = event.timestamp
             phase = .executing
-            // Turning means the case was recalled — drop the pending reveal (an alg that
-            // popped up mid-execution would only distract). One already shown stays.
-            if revealedAlg == nil {
-                revealTask?.cancel()
-                revealTask = nil
-            }
         }
         if let start = startTime {
             moveTimes.append(event.timestamp.timeIntervalSince(start))

@@ -82,6 +82,14 @@ export const CASE_PRIORITY_HELP: Readonly<Record<CasePriority, string>> = {
 /** How long learning mode waits for the first move before showing the alg, in seconds. */
 export const LEARNING_REVEAL_DELAY = 3;
 
+/**
+ * How long learning mode waits after the most recent move before showing the alg, in seconds:
+ * a user who started turning and got stuck mid-alg needs it as much as one who never started.
+ * Longer than `LEARNING_REVEAL_DELAY` because a short pause to think between moves is normal
+ * execution, not a request for help.
+ */
+export const LEARNING_STALL_DELAY = 5;
+
 /** Sentinel for "train everything" — the menu's ALL option. */
 export const ALL_CASES = Number.MAX_SAFE_INTEGER;
 
@@ -429,7 +437,8 @@ export class TrainingSession {
     this.pairMoves = [];
     this.moveCountAtStart = this.cube.moveCount;
     this.phase = 'showingPair';
-    this.scheduleRevealIfLearning();
+    this.cancelReveal();
+    this.scheduleRevealIfLearning(LEARNING_REVEAL_DELAY);
 
     // Listen immediately — no delay, so the very first move is never missed.
     this.subscribeToMoves();
@@ -439,13 +448,18 @@ export class TrainingSession {
   // MARK: - Learning mode
 
   /**
-   * Arms the "show me the alg" reveal: after `LEARNING_REVEAL_DELAY` seconds with no move, the
-   * case's main alg appears. The first move cancels a PENDING reveal, but one already shown
-   * stays for the rest of the pair.
+   * (Re)arms the "show me the alg" reveal: after `delay` seconds with no move, the case's main
+   * alg appears. Armed with `LEARNING_REVEAL_DELAY` when the pair is shown and re-armed with
+   * `LEARNING_STALL_DELAY` on every move, so it is an inactivity timer — the alg shows whenever
+   * the user stops turning, before OR after their first move. (It used to be cancelled for good
+   * by the first move, so a user who turned a few moves and then got stuck never saw it.) Once
+   * shown, the alg stays for the rest of the pair.
    */
-  private scheduleRevealIfLearning(): void {
-    this.cancelReveal();
+  private scheduleRevealIfLearning(delay: number): void {
+    if (this.revealTimer !== null) clearTimeout(this.revealTimer);
+    this.revealTimer = null;
     if (!this.config.learningMode || !this.algLearner) return;
+    if (this.revealedAlg !== null || !this.isActive || this.isPaused) return;
     if (this.currentPairIndex >= this.expectedStates.length) return;
     const alg = this.algLearner.mainAlg(stateKey(this.expectedStates[this.currentPairIndex]!));
     if (!alg) return;
@@ -455,7 +469,7 @@ export class TrainingSession {
       if (!this.isActive || this.currentPairIndex !== index) return;
       this.revealedAlg = alg;
       this.notify();
-    }, LEARNING_REVEAL_DELAY * 1000);
+    }, delay * 1000);
   }
 
   private cancelReveal(): void {
@@ -483,18 +497,15 @@ export class TrainingSession {
       }
       return;
     }
+    // Every move — the shortcut gestures' included — restarts the reveal's inactivity clock
+    // (`pauseSession` cancels it again for D4).
+    this.scheduleRevealIfLearning(LEARNING_STALL_DELAY);
     if (this.shortcuts.consumeQuadEitherDirection('U')) { this.resetCurrentCase(); return; }
     if (this.shortcuts.consumeQuadEitherDirection('D')) { this.pauseSession(); return; }
 
     if (this.firstMoveTime === null) {
       this.firstMoveTime = event.timestamp;
       this.phase = 'executing';
-      // Turning means the case was recalled — drop a pending reveal (an alg popping up
-      // mid-execution would only distract). One already shown stays.
-      if (this.revealedAlg === null && this.revealTimer !== null) {
-        clearTimeout(this.revealTimer);
-        this.revealTimer = null;
-      }
     }
     if (this.startTime !== null) this.moveTimes.push(event.timestamp - this.startTime);
     this.pairMoves.push(event.moveString);

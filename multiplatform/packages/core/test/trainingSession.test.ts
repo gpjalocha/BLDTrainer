@@ -7,7 +7,7 @@
  * which matters, because the auto-learn rule turns on whether the recorded stream replays.
  */
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CubeState } from '../src/cube/CubeState';
 import { AppSettings } from '../src/settings/appSettings';
 import { memoryKV } from '../src/settings/kv';
@@ -214,6 +214,54 @@ describe('executing a case', () => {
     // Execute both algs back to back without resetting in between.
     cube.turn(movesFor(composed));
     expect(session.currentPairIndex).toBe(2);
+  });
+});
+
+describe('learning-mode reveal', () => {
+  const learner = { learn: () => {}, mainAlg: () => "R U R' U'" };
+  const start = () => {
+    vi.useFakeTimers();
+    const made = makeSession(
+      { pieceType: 'corner', mode: 'single', caseCount: ALL_CASES, learningMode: true }, learner,
+    );
+    made.session.startSession();
+    return made;
+  };
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('reveals the alg 3 s after the case appears with no move', () => {
+    const { session } = start();
+    vi.advanceTimersByTime(2900);
+    expect(session.revealedAlg).toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(session.revealedAlg).toBe("R U R' U'");
+  });
+
+  it('reveals the alg 5 s after the last move when the user stalls mid-alg', () => {
+    const { session, cube } = start();
+    vi.advanceTimersByTime(1000);
+    cube.turn('R');
+    vi.advanceTimersByTime(4000);
+    cube.turn('U'); // restarts the clock
+    vi.advanceTimersByTime(4900);
+    expect(session.revealedAlg).toBeNull();
+    vi.advanceTimersByTime(200);
+    expect(session.revealedAlg).toBe("R U R' U'");
+  });
+
+  it('keeps a revealed alg on screen when the user starts turning', () => {
+    const { session, cube } = start();
+    vi.advanceTimersByTime(3100);
+    cube.turn('R');
+    expect(session.revealedAlg).toBe("R U R' U'");
+  });
+
+  it('never reveals while paused', () => {
+    const { session, cube } = start();
+    cube.turn('D D D D');
+    expect(session.isPaused).toBe(true);
+    vi.advanceTimersByTime(10_000);
+    expect(session.revealedAlg).toBeNull();
   });
 });
 

@@ -501,7 +501,7 @@ export function TrainMenuView({ onStart }: { onStart: (config: TrainingConfig) =
                 checked={learningMode}
                 onChange={(e) => setLearningMode(e.target.checked)}
               />
-              Learning mode — reveals your alg after 3 s, records nothing
+              Learning mode — reveals your alg after 3 s without a move or 5 s after your last move, records nothing
             </label>
             {learningMode && missingMainAlgs.length > 0 && (
               <p className="hint warn-text">

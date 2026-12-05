@@ -605,8 +605,8 @@ struct TrainingMenuView: View {
         } footer: {
             if learningMode {
                 Text("Times are not recorded in learning mode. Your main alg for the case "
-                     + String(format: "appears after %.0f s", TrainingConfig.learningRevealDelay)
-                     + " without a move.")
+                     + String(format: "appears after %.0f s without a move, or %.0f s after your last move.",
+                              TrainingConfig.learningRevealDelay, TrainingConfig.learningStallDelay))
             }
         }
     }

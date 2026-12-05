@@ -1,4 +1,4 @@
-# BLD Trainer — App Store release kit (1.3, build 10)
+# BLD Trainer — App Store release kit (1.3, build 11)
 
 Everything to paste into App Store Connect, plus the checklist of what still has to happen
 outside the code. Character limits are App Store Connect's; every field below fits.
@@ -11,50 +11,51 @@ The app is published as **free and open source under GPL-3.0** (decided November
 settles the licensing question: the app's own source is public under the same licence as
 csTimer and blddb, and Settings ▸ About links to it. Do the steps in order.
 
-### Step 1: Make the source public (GitHub)
+### Step 1: Make the source public (GitHub) ✅ (done November 2026, checked 5 December 2026)
 
-The public repository starts from a **fresh, one-commit history** (branch `public-main`,
-made November 2026). The old history contains your personal memo words, in
-`Tools/memo_words.csv` and in the built-in dictionary `BLDData.swift` used to ship, and old
-pull requests on GitHub keep their commits reachable even after a history rewrite. So the
-existing repository is not made public at all. It is renamed and kept private as an archive.
+**github.com/gpjalocha/BLDTrainer** is public. Anyone with the link can read and clone it,
+no GitHub account needed. GitHub has no "only people with the link" setting for repositories:
+a repository is either public (anyone can find it) or private (only invited collaborators).
+GPL-3.0 needs the source available to everyone who gets the app, so public is the right
+setting.
 
-1. On github.com/gpjalocha/BLDTrainer, go to Settings ▸ General ▸ Repository name and
-   rename it to **`BLDTrainer-private`**. Leave it private.
-2. Create a new repository named **`BLDTrainer`** (github.com/new): Public, and with no
-   README, .gitignore or licence, so it starts empty.
-3. Tell Claude it exists. Claude points the local `origin` at the new repository (the old
-   one becomes the `private` remote) and pushes `public-main` as `main`.
-4. In the new repository, check that Settings ▸ General ▸ Features ▸ **Issues** is on.
-5. Check that these open in a private browser window:
-   - https://github.com/gpjalocha/BLDTrainer
-   - https://github.com/gpjalocha/BLDTrainer/blob/HEAD/PRIVACY.md
-6. Optional: `.github/workflows/pages.yml` can now deploy the web app to GitHub Pages. See
-   the comment at its top.
+How the two repositories split:
+- `gpjalocha/BLDTrainer` (local remote `origin`, **public**) holds release snapshots only:
+  one squashed commit per App Store release on branch `public-main`, pushed as `main`. It has
+  no development history, because that history contains your personal memo words.
+- `gpjalocha/BLDTrainer-private` (local remote `private`, **private**) is where development
+  happens.
 
-From then on, develop on the new `main`. `Tools/memo_words.csv` stays on your disk and is
+To publish a release snapshot (Claude does this when asked):
+
+```
+git commit-tree <release-commit>^{tree} -p public-main -m "BLD Trainer <version>"
+git branch -f public-main <new commit>
+git push origin public-main:main
+```
+
+Never push a development branch to `origin`. `Tools/memo_words.csv` stays on your disk and is
 gitignored. Every commit shows your author email (gpjalocha@gmail.com). Nothing secret is in
 the code: no keys, tokens or passwords.
 
-Do this **before** the app goes live. The in-app "Source code" link 404s while the
-repository is private, and GPL-3.0 requires the source to be available.
+Push the snapshot **before** the app goes live, so the in-app "Source code" link shows the
+code that shipped.
 
-### Step 2: Install Xcode 26
+### Step 2: Xcode 26 ✅ (checked 14 November 2026)
 
 Apple's rule since 28 April 2026: "Apps uploaded to App Store Connect must be built with
-Xcode 26 or later". This Mac runs macOS 26.6.2, which is new enough, but has only Xcode 16.1.
+Xcode 26 or later". **Xcode 26.6** (iOS 26.5 SDK) is installed at `/Applications/Xcode.app` and selected with `xcode-select`.
+With it:
+- the app builds with no new warnings;
+- the full test suite passes (263 tests). The only failures were the known-flaky random-comm
+  tests in `SolveAnalyzerTests`, which pass on rerun;
+- every tab was checked on the iOS 26 simulator.
 
-1. Install Xcode 26 from the Mac App Store (or developer.apple.com/download). It is about
-   10 GB.
-2. In Terminal, run `sudo xcode-select -s /Applications/Xcode.app`, open Xcode once and
-   accept the licence.
-3. Install the iOS 26 platform: Xcode ▸ Settings ▸ Components.
-4. Open `BLDTrainer.xcodeproj` and run it on your iPhone. Building against the iOS 26 SDK
-   switches the tab bar, navigation bars and controls to the Liquid Glass design, so walk
-   every tab once. If something looks broken, adding `UIDesignRequiresCompatibility = YES`
-   to Info.plist keeps the old design for now.
-5. Ask Claude to run the test suite and retake the screenshots on an iOS 26 simulator (see
-   section 5).
+The new SDK switches the app to the Liquid Glass design: a floating tab bar on iPhone, and
+tabs at the top on iPad. Nothing broke.
+
+Before archiving, open `BLDTrainer.xcodeproj` and run the app on your iPhone. Xcode 26 can
+deploy to iOS 26.5; Xcode 16.1 could not.
 
 ### Step 3: Record the review demo video
 
@@ -66,15 +67,16 @@ main features working.
 2. Upload it unlisted to YouTube or Google Drive (anyone with the link can view).
 3. Paste the link into the review notes in section 4.
 
-### Step 4: Archive and upload build 10
+### Step 4: Archive and upload build 11
 
 1. In Xcode, set the run destination to **Any iOS Device (arm64)**.
 2. Product ▸ Archive. When the Organizer opens: **Distribute App ▸ App Store Connect ▸
    Distribute**.
 3. Wait for the "ready" email from App Store Connect (5–30 minutes).
-4. Install build 10 from TestFlight and smoke-test it on a real cube:
+4. Install build 11 from TestFlight and smoke-test it on a real cube:
    - connect;
    - one training session;
+   - one learning-mode session: stall mid-alg and check the alg appears after 5 s;
    - one DNF solve (check the instant return to the scramble);
    - "I've solved my cube";
    - Bluetooth off and on in Control Center while on the Connect tab;
@@ -103,7 +105,7 @@ In appstoreconnect.apple.com ▸ Apps ▸ BLD Trainer (the TestFlight record is 
    - Promotional text, description, keywords, What's New: from section 2.
    - Support URL: `https://github.com/gpjalocha/BLDTrainer#support`
    - Copyright: `2026 <your full name>`
-   - Build: select build 10.
+   - Build: select build 11.
    - App Review Information: sign-in not required, notes from section 4 with the video
      link, your contact details.
    - Version Release: **Manually release this version**.
@@ -195,6 +197,7 @@ A Bluetooth smart cube is required for training and timing. Stats, history and s
 • Faster return to the next scramble after a DNF
 • "I've solved my cube" now resets the cube's tracked state everywhere, just like Reset Cube
 • The Start Training button stays docked at the bottom in every mode
+• Learning mode now also shows your alg when you get stuck partway through it
 • Clearer Bluetooth guidance: tells you whether Bluetooth is off or the app lacks permission, and how to fix it
 • New About section in Settings with the app version, acknowledgements and a link to the source code
 • BLD Trainer is now free and open source (GPL-3.0)
@@ -239,22 +242,15 @@ The app collects no data and makes no network requests. Bluetooth is used only t
 
 ## 5. Screenshots
 
-**Provisional:** these were taken from an iOS 18.1 SDK build. They can be uploaded as they are,
-but once Xcode 26 is installed (step 2) it is better to retake them on an iOS 26 simulator so the tab bar matches what ships (App Review
-expects screenshots to show the actual app). The seeding hook used to make them lives only in
-a scratch copy of the project; it is described at the end of this section.
-
-In `Release/screenshots/`, taken in the iOS 18.1 simulator with seeded demo data (made-up
-times and solves) and a simulated connected cube. Status bar: 9:41, full battery.
+**Final.** Taken on 14 November 2026 with Xcode 26.6 on the iOS 26.5 simulators (iPhone 17 Pro
+Max and iPad Pro 13-inch (M4)), so they show the Liquid Glass design that ships. They use
+seeded demo data (made-up times and solves) and a simulated connected cube. Status bar: 9:41,
+full battery, English locale.
 
 | Set | Size | Required |
 |---|---|---|
 | `iphone-6.9/` | 1320 × 2868 | Yes (iPhone 6.9"). App Store Connect scales it down for smaller iPhones. |
 | `ipad-13/` | 2064 × 2752 | Yes, because the app runs on iPad (`TARGETED_DEVICE_FAMILY = 1,2`). |
-
-The iPad status bar shows the simulator's Polish date ("Czw. 29 paź") next to the time. That
-is harmless, but switch the simulator to English before the retake if you want it to match the
-listing language.
 
 Suggested order: 1 solve timer + stats → 2 reconstruction → 3 training session →
 4 case stats → 5 times table → 6 cube connect. App Store Connect allows up to 10 per set.
@@ -265,6 +261,6 @@ How they were made: a scratch copy of the project (never this repo) got a `#if`-
 hook that (a) seeds 160 synthetic full solves, built from real blddb comms, plus training
 times for every corner and edge pair, (b) fakes a connected `WCU_MY32_2C6A` cube, and
 (c) opens a chosen tab or page from `SIMCTL_CHILD_SHOT_*` launch variables. Ask Claude to
-redo it on the iOS 26 simulator once Xcode 26 is installed.
+redo it when the UI changes.
 
 ---
