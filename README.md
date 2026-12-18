@@ -3,7 +3,7 @@
 A training app for blindfolded (BLD) Rubik's Cube solving with a Bluetooth smart cube, for
 iPhone and iPad.
 
-- **Train every case.** Corner and edge 3-style comms, LTCT, parity, corner twists and edge
+- **Train every case.** Corner and edge 3-style comms, LTCT, T2C, parity, corner twists and edge
   flips, each timed on its own (recognition, execution, TPS, fluency). Slow cases come back
   until you hit your target.
 - **Full BLD solves.** Random-state scrambles with a live scramble check, a hold-to-start

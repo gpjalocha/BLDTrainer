@@ -42,6 +42,17 @@ struct BLDBuffers {
         rank(of: sticker, type: type) == 0
     }
 
+    /// The sticker a piece is shot FROM: the user's declared buffer sticker when the piece is one
+    /// of their buffers (stored in any orientation — "FU", "RFU"), else its home sticker.
+    static func shootingSticker(ofPiece piece: Int, type: PieceType) -> (name: String, ori: Int) {
+        if let rank = rank(ofPiece: piece, type: type) {
+            let name = order(type)[rank]
+            return (name, stickerMap(type)[name]?.1 ?? 0)
+        }
+        let rev = type == .edge ? StickerMap.edgesRev : StickerMap.cornersRev
+        return (rev[0]?[piece] ?? "?", 0)
+    }
+
     /// The same physical sticker rotated one orientation step: DF→FD→DF; UFR→RFU→FRU→UFR
     /// (clockwise around the piece). Backs the Settings buffer chips' rotate button.
     static func rotated(_ sticker: String, type: PieceType) -> String {
@@ -191,7 +202,7 @@ enum DisplayLetters {
         switch type {
         case .edge, .edgeTwist: return edges(letters)
         case .parity:           return parityOrder == .ceec ? corners(letters) : edges(letters)
-        case .corner, .ltct, .corner3Twist, .corner2Twist: return corners(letters)
+        case .corner, .ltct, .t2c, .corner3Twist, .corner2Twist: return corners(letters)
         }
     }
 
@@ -211,22 +222,35 @@ enum DisplayLetters {
 
     /// What a training case is labeled with on screen, plus the plain pair its memo word is
     /// keyed by. The two differ only for the case types whose label carries an extra letter
-    /// (LTCT) or is rewritten (buffer 2-twists) — see `BLDPairGenerator.labelLetters`.
+    /// (LTCT, T2C) or is rewritten (buffer 2-twists) — see `BLDPairGenerator.labelLetters`.
     struct CaseLabel {
-        /// The rendered label ("AJ B", "JB", "AB").
+        /// The rendered label ("AJ B", "CAI", "JB", "AB").
         let text: String
-        /// The two display letters `MemoMap` is keyed by ("AJ", "JB", "AB").
+        /// The two display letters `MemoMap` is keyed by ("AJ", "CA", "JB", "AB").
         let memoPair: String
+        /// A letter memorized after the word because nothing else tells it (T2C's third target:
+        /// "CAI" is "Cab I"). nil when the word alone identifies the case.
+        var spokenLetter: String? = nil
 
-        var word: String { MemoMap.word(for: memoPair) }
+        /// Whether the user's dictionary has a word for this case.
+        var hasWord: Bool { MemoMap.word(for: memoPair) != memoPair }
+
+        /// The word as memorized, falling back to the letters when there is none.
+        var word: String {
+            guard let spokenLetter else { return MemoMap.word(for: memoPair) }
+            return hasWord ? MemoMap.word(for: memoPair) + " " + spokenLetter : text
+        }
     }
 
     static func caseLabel(_ pair: String, type: PieceType, parityOrder: SolveOrder) -> CaseLabel {
         let parts = BLDPairGenerator.labelLetters(forPair: pair, type: type)
         let shown = remap(parts.pair, type: type, parityOrder: parityOrder)
         guard let extra = parts.extra else { return CaseLabel(text: shown, memoPair: shown) }
-        return CaseLabel(text: shown + " " + remap(extra, type: type, parityOrder: parityOrder),
-                         memoPair: shown)
+        let third = remap(extra, type: type, parityOrder: parityOrder)
+        if type == .t2c {
+            return CaseLabel(text: shown + third, memoPair: shown, spokenLetter: third)
+        }
+        return CaseLabel(text: shown + " " + third, memoPair: shown)
     }
 
     /// Label for a stored-times pair, dispatched by TimesStorage category (the display twin of
@@ -235,6 +259,8 @@ enum DisplayLetters {
         switch category {
         case "LTCT":
             return caseLabel(letters, type: .ltct, parityOrder: .ceec)
+        case "T2C":
+            return caseLabel(letters, type: .t2c, parityOrder: .ceec)
         case "corners BLD 2-twists":
             return caseLabel(letters, type: .corner2Twist, parityOrder: .ceec)
         default:
@@ -261,13 +287,13 @@ enum DisplayLetters {
 /// The raw values are persisted (the training menu's per-type display preference keys off
 /// them) — rename a case and that user setting silently resets to its default.
 enum PieceType: String, CaseIterable {
-    case edge, corner, ltct, corner3Twist, corner2Twist, edgeTwist, parity
+    case edge, corner, ltct, t2c, corner3Twist, corner2Twist, edgeTwist, parity
 
     /// The case-table types: fixed buffer, selectable alg table in the menu, every case shown
     /// once (shuffled) plus threshold-driven repeat passes — no single/marathon mode choice.
     var usesCaseTable: Bool {
         switch self {
-        case .ltct, .corner3Twist, .corner2Twist, .edgeTwist, .parity: return true
+        case .ltct, .t2c, .corner3Twist, .corner2Twist, .edgeTwist, .parity: return true
         case .edge, .corner: return false
         }
     }

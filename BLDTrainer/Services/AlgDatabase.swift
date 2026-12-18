@@ -266,6 +266,10 @@ enum AlgCorrectionInsert {
         return (moves, cumulative, orientAfter)
     }
 
+    /// The outer quarter turns the cube would report for a written alg (slices, wides and
+    /// rotations allowed). nil on a token this notation doesn't have.
+    static func outerMoves(of tokens: [String]) -> [String]? { expand(tokens)?.moves }
+
     /// `displayTokens` (a matched alg's shown tokens, slices/wides allowed) with the
     /// cancelled moves of `rawMoves` re-inserted at the point they were executed,
     /// relabeled through the drift orientation there. Returns nil when the line can't be
@@ -533,13 +537,29 @@ final class AlgDatabase {
         }
     }
 
+    /// Undo `injectCustom` for an entry that was replaced or discarded.
+    func removeCustom(_ entry: CustomAlgEntry) {
+        guard let table = AlgDBTable(rawValue: entry.table) else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if var algs = tables?[table]?[entry.rawKey] {
+            algs.removeAll { $0 == entry.display }
+            tables?[table]?[entry.rawKey] = algs.isEmpty ? nil : algs
+        }
+        if var algs = stateIndex?[entry.stateKey] {
+            algs.removeAll { $0 == CaseAlg(display: entry.display, table: table) }
+            stateIndex?[entry.stateKey] = algs.isEmpty ? nil : algs
+        }
+    }
+
     /// The table a training type's cases live in on blddb (the fallback search covers the
     /// rest anyway — this just orders the lookup).
     static func preferredTable(forTraining pieceType: PieceType) -> AlgDBTable {
         switch pieceType {
         case .corner:                      return .corner
         case .edge:                        return .edge
-        case .ltct:                        return .ltct
+        // blddb files T2C in its LTCT table (126 of that table's 378 cases).
+        case .ltct, .t2c:                  return .ltct
         case .parity:                      return .parity
         case .corner3Twist, .corner2Twist: return .twists
         case .edgeTwist:                   return .flips
@@ -555,7 +575,10 @@ final class AlgDatabase {
         case .edgeTwist: return .flips
         case .cornerTwist, .corner3Twist: return .twists
         case .parity: return .parity
-        case .ltct: return .ltct
+        case .ltct, .t2c: return .ltct
+        // No published table; the fallback search still covers a custom alg for one.
+        case .edge2e2e: return .edge
+        case .corner2c2c: return .corner
         case .mistake: return nil
         }
     }
@@ -799,13 +822,91 @@ final class AlgDatabase {
         return stateKey(state)
     }
 
-    /// Auto-learn the user's algs from a finished clean solve: every row whose executed key
-    /// maps to exactly ONE published alg (identity orbit, no regrip/conjugate reading) is
-    /// unambiguous — the cube saw exactly that alg — so it becomes the case's main alg when
-    /// none is set, and an **alternative** when the case already has a different main (the
-    /// user performs more than one alg for it). Rows whose key carries several published
-    /// forms stay untouched: only the user knows which written form they did, so those are
-    /// left for the reconstruction's ambiguity picker.
+    // MARK: Auto-learn
+
+    /// What an execution turned out to be.
+    private enum ExecutionReading {
+        /// Published with exactly these moves — every written form that shares them.
+        case published([String])
+        /// Not published for this case. `guess` is the notation to file it under until the user
+        /// says how they turned it.
+        case new(guess: String)
+    }
+
+    /// Longest execution (in reduced outer turns) worth recording as ONE new alg. The longest
+    /// real one in ~7000 recorded solves is a 32-turn corner twist; beyond that a block is two
+    /// algs back to back or a fumble that happened to end on the case.
+    private static let maxNewAlgTurns = 32
+
+    private func read(_ canonical: RawMoveKey.Result,
+                      tables: [AlgDBTable: [String: [String]]],
+                      order: [AlgDBTable]) -> ExecutionReading {
+        if let published = Self.tableLookup(canonical.key, tables: tables, order: order) {
+            return .published(published.algs)
+        }
+        // `match`'s other readings (regripped, inside setup moves, started mid-cycle) say the
+        // moves RESEMBLE a published alg, not that the db has this one for this case. Taking
+        // them as known filed a genuinely new "R' D R2 U' R' D R U R' D' R' D' R" as
+        // "x2 R' U R2 … x2", announced it as learned, and hid it — no list of the case's algs
+        // contains that text. So all of them count as new; the reading only helps guess the
+        // notation, and a user who really did regrip says so when they spell it out.
+        let similar: String?
+        if let hit = orbitLookup(canonical.key, tables: tables, order: order), let alg = hit.algs.first {
+            similar = Self.regripDisplay(alg, tokens: hit.tokens)
+        } else {
+            similar = (conjugateMatch(canonical, tables: tables, order: order)
+                ?? cyclicConjugateMatch(canonical, tables: tables, order: order))?.displayAlg
+        }
+        return .new(guess: Self.guessedSpelling(canonical, similarTo: similar))
+    }
+
+    /// Notation for a new alg before the user has spelled it out: the outer moves as the cube
+    /// saw them — unless the moves read as a published alg with slices or wides in it, whose
+    /// notation is far likelier to be what the hands did than `R' L` for every `M`.
+    private static func guessedSpelling(_ canonical: RawMoveKey.Result,
+                                        similarTo reading: String?) -> String {
+        let outer = canonical.reduced.map(moveToken).joined(separator: " ")
+        guard let reading else { return outer }
+        let tokens = mergeRepeats(reading.split(separator: " ").map(String.init))
+        guard tokens.contains(where: { "MESudrlfb".contains($0.first!) }),
+              let moves = AlgCorrectionInsert.outerMoves(of: tokens),
+              RawMoveKey.canonical(moves).key == canonical.key else { return outer }
+        return tokens.joined(separator: " ")
+    }
+
+    /// "… R R' U U" → "… U2": neighbouring turns of the same layer, which wrapping an alg in its
+    /// setup moves leaves behind at both ends.
+    private static func mergeRepeats(_ tokens: [String]) -> [String] {
+        func amount(_ t: String) -> Int { t.hasSuffix("'") ? 3 : t.hasSuffix("2") ? 2 : 1 }
+        var out: [String] = []
+        for token in tokens {
+            guard let last = out.last, last.first == token.first else { out.append(token); continue }
+            out.removeLast()
+            let sum = (amount(last) + amount(token)) % 4
+            if sum != 0 { out.append(moveToken((face: token.first!, amt: sum))) }
+        }
+        return out
+    }
+
+    /// `RawMoveKey` of a written alg — what an execution of it looks like to the cube.
+    static func rawKey(ofAlg alg: String) -> String? {
+        AlgCorrectionInsert.outerMoves(of: alg.split(separator: " ").map(String.init))
+            .map { RawMoveKey.canonical($0).key }
+    }
+
+    /// Every table, the given one first.
+    private static func tableOrder(preferring preferred: AlgDBTable?) -> [AlgDBTable] {
+        guard let preferred else { return AlgDBTable.allCases }
+        return [preferred] + AlgDBTable.allCases.filter { $0 != preferred }
+    }
+
+    /// Auto-learn the user's algs from a finished clean solve. Each recognized row is an alg the
+    /// user evidently performs for that case — main when it has none, otherwise an alternative:
+    /// - exactly one published alg has those moves ⇒ that one;
+    /// - several do ⇒ left alone: only the user knows which written form they did, and the
+    ///   reconstruction's picker asks;
+    /// - none does ⇒ recorded as a new alg (`UserCustomAlgStore.recordUnspelled`), which the
+    ///   reconstruction row and the case's alg sheet then ask the user to spell out.
     /// Called from the solve-analysis background task.
     func registerAlgUsage(from analysis: [AnalyzedAlg]) {
         let all = loadedTables()
@@ -815,12 +916,18 @@ final class AlgDatabase {
             // A row with a corrected mistake reduces to the alg's key, but the extra moves
             // mean the execution wasn't clean — don't learn an alg from it.
             guard !canonical.key.isEmpty, !canonical.hadCorrections else { continue }
-            var algs: [String]?
-            for table in AlgDBTable.allCases {
-                if let hit = all[table]?[canonical.key] { algs = hit; break }
+            let table = Self.preferredTable(for: alg.type)
+            let caseKey = Self.caseKey(forRawKey: canonical.key)
+            switch read(canonical, tables: all, order: Self.tableOrder(preferring: table)) {
+            case .published(let algs):
+                guard algs.count == 1, let only = algs.first else { continue }
+                UserAlgStore.shared.recordUsage(only, forCase: caseKey)
+            case .new(let guess):
+                guard canonical.reduced.count <= Self.maxNewAlgTurns else { continue }
+                UserCustomAlgStore.shared.recordUnspelled(table: table ?? .corner,
+                                                          rawKey: canonical.key,
+                                                          stateKey: caseKey, guess: guess)
             }
-            guard let algs, algs.count == 1, let only = algs.first else { continue }
-            UserAlgStore.shared.recordUsage(only, forCase: Self.caseKey(forRawKey: canonical.key))
         }
     }
 
@@ -850,17 +957,17 @@ final class AlgDatabase {
         var id: String { caseKey }
     }
 
-    /// A case whose execution matches NO published alg — not as executed, not in any rotation
-    /// orbit, not as a setup- or cyclic-conjugate reading. The db simply doesn't have it, so
-    /// there is nothing to pick from and nothing to auto-learn: the only way to record it is
-    /// for the user to spell out what their hands did (`AddCustomAlgView`, seeded with these
-    /// moves instead of a fresh capture).
-    struct TrainingUnknownAlg: Identifiable {
+    /// A case executed with an alg the db doesn't have. It is already recorded (with a guessed
+    /// notation) by the time this exists; what is left is for the user to spell out what their
+    /// hands did (`AddCustomAlgView`, seeded with these moves instead of a fresh capture).
+    struct TrainingNewAlg: Identifiable {
         let pair: String
         let state: CubeState
         /// The executed moves, in the user's solving frame, exactly as the cube reported them
         /// (the spelling flow reduces them itself — `R R' R` → `R`, `U' U'` → `U2`).
         let moves: [String]
+        /// The notation it was filed under.
+        let guess: String
         var caseKey: String { AlgDatabase.stateKey(state) }
         var id: String { caseKey }
     }
@@ -872,8 +979,8 @@ final class AlgDatabase {
         let learnedAlternatives: [String]
         /// Cases now asking the user which alg they performed (`UserAlgStore.requestChoice`).
         let choices: [TrainingAlgChoice]
-        /// Cases the db has no alg for at all — offered as "add your own alg".
-        let unknown: [TrainingUnknownAlg]
+        /// Cases executed with an unpublished alg, now recorded and waiting to be spelled out.
+        let newAlgs: [TrainingNewAlg]
     }
 
     /// Auto-learn the user's algs from a finished training session — the same rule solve mode
@@ -882,44 +989,37 @@ final class AlgDatabase {
     /// question (orange book icon) the user can answer after the session or any time later.
     ///
     /// Per execution: canonicalize the executed moves, drop it if it contained a corrected
-    /// mistake (extra moves that cancelled — not a clean performance to learn from), then take
-    /// the same reading `match` would, in the same order — identity key, rotation orbit, setup
-    /// conjugate, cyclic shift — and learn from the **candidate texts that reading produces**.
-    /// On the identity orbit those are the published algs themselves; on a fallback they are
-    /// the wrapped forms (`x' <alg> x`, `U <alg> U'`), which is the point: every fallback
-    /// reading expands move-for-move back to the moves the hands turned, and the execution
-    /// already replayed to this case's state, so the wrapped text is a correct alg for the
-    /// case — not a guess. Recording the *unwrapped* db alg would be the guess, since it
-    /// solves a rotated/conjugated case, not this one.
-    ///
-    /// One candidate ⇒ that is what they did: main when the case has none, alternative when it
-    /// differs from the existing main. Several ⇒ ask. No reading in the db at all — the alg is
-    /// genuinely unpublished — ⇒ offer it as one to add by hand (`TrainingUnknownAlg`), the
-    /// only route left for an alg the db never had.
+    /// mistake (extra moves that cancelled — not a clean performance to learn from), then read
+    /// it (`read`) and act on what it was:
+    /// - **published** — one candidate text is what they did: main when the case
+    ///   has none, alternative when it differs from the existing main. Several ⇒ ask.
+    /// - **new** — recorded on the spot as their own alg with a guessed notation, and reported
+    ///   back so the finished screen can ask how the moves were turned.
     ///
     /// Callable from any thread; call it off-main (the first call may parse the 1.45 MB db).
     func learnAlgs(from executions: [TrainingExecution],
                    preferred: AlgDBTable) -> TrainingLearnOutcome {
         let all = loadedTables()
-        var order = AlgDBTable.allCases
-        if let idx = order.firstIndex(of: preferred) {
-            order.remove(at: idx)
-            order.insert(preferred, at: 0)
-        }
+        let order = Self.tableOrder(preferring: preferred)
         let store = UserAlgStore.shared
         var learnedMains: [String] = []
         var learnedAlternatives: [String] = []
         var choices: [TrainingAlgChoice] = []
-        var unknown: [TrainingUnknownAlg] = []
+        var newAlgs: [TrainingNewAlg] = []
         for execution in executions {
             let canonical = RawMoveKey.canonical(execution.moves)
             guard !canonical.key.isEmpty, !canonical.hadCorrections else { continue }
-            guard let candidates = algCandidates(canonical, tables: all, order: order) else {
-                // No reading of the stream is in the db: the only way to record this alg is
-                // for the user to spell out what their hands did.
-                unknown.append(TrainingUnknownAlg(pair: execution.pair,
-                                                  state: execution.state,
-                                                  moves: execution.moves))
+            let candidates: [String]
+            switch read(canonical, tables: all, order: order) {
+            case .published(let algs):
+                candidates = algs
+            case .new(let guess):
+                guard canonical.reduced.count <= Self.maxNewAlgTurns,
+                      UserCustomAlgStore.shared.recordUnspelled(
+                        table: preferred, rawKey: canonical.key,
+                        stateKey: execution.caseKey, guess: guess) != nil else { continue }
+                newAlgs.append(TrainingNewAlg(pair: execution.pair, state: execution.state,
+                                              moves: execution.moves, guess: guess))
                 continue
             }
             if candidates.count == 1, let only = candidates.first {
@@ -938,33 +1038,7 @@ final class AlgDatabase {
         }
         return TrainingLearnOutcome(learnedMains: learnedMains,
                                     learnedAlternatives: learnedAlternatives,
-                                    choices: choices, unknown: unknown)
-    }
-
-    /// Every alg text a training execution could be, as written in the frame the user's hands
-    /// turned — the learn-side counterpart of `match`, and it walks the same four readings in
-    /// the same order (identity key → rotation orbit → setup conjugate → cyclic shift).
-    ///
-    /// The identity orbit yields the published algs verbatim. A fallback yields the WRAPPED
-    /// form only (`x' <alg> x`, `U <alg> U'`): the bare db alg solves the rotated/conjugated
-    /// case, so filing it under this case would be wrong, while the wrapper expands
-    /// move-for-move to the executed stream and therefore solves exactly the case that stream
-    /// reached. Conjugate readings carry no alternatives, so they always come back single.
-    /// Nil = no reading at all, i.e. an alg the db genuinely doesn't have.
-    private func algCandidates(_ canonical: RawMoveKey.Result,
-                               tables: [AlgDBTable: [String: [String]]],
-                               order: [AlgDBTable]) -> [String]? {
-        if let hit = orbitLookup(canonical.key, tables: tables, order: order) {
-            return hit.tokens.isEmpty ? hit.algs
-                                      : hit.algs.map { Self.regripDisplay($0, tokens: hit.tokens) }
-        }
-        if let hit = conjugateMatch(canonical, tables: tables, order: order) {
-            return [hit.displayAlg]
-        }
-        if let hit = cyclicConjugateMatch(canonical, tables: tables, order: order) {
-            return [hit.displayAlg]
-        }
-        return nil
+                                    choices: choices, newAlgs: newAlgs)
     }
 
     // MARK: Case → algs lookup (state-keyed)

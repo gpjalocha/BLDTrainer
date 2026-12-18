@@ -7,7 +7,9 @@ import Combine
 /// Keys are `AlgDatabase.stateKey` case-state strings (cp/co/ep/eo of the state the alg
 /// solves when executed from solved — the same convention as training's `expectedStates`
 /// and the blddb state index), so the set survives lettering-scheme and buffer edits
-/// untouched. Values are full published alg texts exactly as stored in blddb_algs.json.
+/// untouched. Values are full alg texts: published ones exactly as stored in blddb_algs.json,
+/// the user's own (`UserCustomAlgStore`), or — recorded before December 2026 — a published alg
+/// wrapped in a regrip or setup ("x' <alg> x"). So a list of them must not assume the db has each.
 ///
 /// Main vs alternative: the main alg is the one the trainer's learning mode reveals and the
 /// one a reconstruction row resolves to by default; alternatives are other algs the user
@@ -34,8 +36,9 @@ final class UserAlgStore: ObservableObject {
     /// Where a case stands in the user's alg set — the training menu's and Stats tab's
     /// book-icon color, in precedence order.
     enum AlgStatus {
-        /// An execution matched several published algs and the user's own algs don't single
-        /// one out: only they know which they performed (orange).
+        /// Only the user knows what they performed (orange): an execution matched several
+        /// published algs and their own algs don't single one out, or it matched none and was
+        /// recorded as a new alg they haven't spelled out yet.
         case needsInput
         /// A main alg is set and nothing is waiting on the user (green).
         case assigned
@@ -139,6 +142,8 @@ final class UserAlgStore: ObservableObject {
     /// The case's book-icon state. Orange (`needsInput`) wins over a set main alg: the user
     /// executed something the app can't attribute, and only they can say what it was.
     func status(forCase caseKey: String) -> AlgStatus {
+        // Read before taking `lock`, so the two stores' locks never nest.
+        if UserCustomAlgStore.shared.needsSpelling(forState: caseKey) { return .needsInput }
         lock.lock()
         defer { lock.unlock() }
         if pendingAlgs[caseKey] != nil { return .needsInput }
@@ -268,6 +273,31 @@ final class UserAlgStore: ObservableObject {
         let snapshot = snapshotAssumingLocked()
         lock.unlock()
         persistAndNotify(snapshot)
+    }
+
+    /// Drop an alg from the case entirely, main or alternative. Callable from any thread.
+    func removeAlg(_ alg: String, forCase caseKey: String) {
+        if mainAlg(forCase: caseKey) == alg { setMainAlg(nil, forCase: caseKey) }
+        removeAlternative(alg, forCase: caseKey)
+    }
+
+    /// Put `new` in `old`'s place, keeping its role (main or alternative). Callable from any
+    /// thread.
+    func replaceAlg(_ old: String, with new: String, forCase caseKey: String) {
+        guard old != new else { return }
+        if mainAlg(forCase: caseKey) == old {
+            setMainAlg(new, forCase: caseKey)
+        } else {
+            removeAlternative(old, forCase: caseKey)
+            addAlternative(new, forCase: caseKey)
+        }
+    }
+
+    /// A case's status changed for a reason outside this store (`UserCustomAlgStore`'s spelling
+    /// questions). Main queue only.
+    func statusDidChange() {
+        revision &+= 1
+        objectWillChange.send()
     }
 
     /// Toggle `alg`'s alternative status; returns whether it is an alternative afterwards.

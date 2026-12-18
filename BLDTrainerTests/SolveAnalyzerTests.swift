@@ -587,6 +587,176 @@ final class SolveAnalyzerTests: XCTestCase {
 /// executing a db entry's rawKey from solved must land exactly on the case state the
 /// generators produce (training's expectedStates convention). If these fail with empty
 /// results, the index and the generators disagree on direction (state vs its inverse).
+// MARK: - 2e2e / 2c2c / T2C
+
+final class RareCaseAnalyzerTests: XCTestCase {
+
+    private func analyze(_ s: String) -> [AnalyzedAlg] {
+        let m = parseMoves(s)
+        return SolveAnalyzer.analyze(moves: m, times: syntheticTimes(for: m))
+    }
+
+    private func kind(_ type: AlgType) -> String {
+        "\(type)".components(separatedBy: "(")[0]
+    }
+
+    /// cornersOnly #816 of the author's own solves: a corner 2-twist cancelling into a 2c2c.
+    func testRealSolve2c2c() {
+        let r = analyze("D R U' R' U R D D' U' R' D R U R' U' R U R' D D R D "
+            + "R' L R' L R' D L R' L R' U U L R' L R' D L R' L R' U U R D' R'")
+        XCTAssertFalse(r.contains { kind($0.type) == "mistake" }, "\(r.map(\.type))")
+        XCTAssertEqual(r.map { kind($0.type) }.last, "corner2c2c")
+    }
+
+    func test2e2eAloneAndBeforeAnotherAlg() {
+        // M2 U2 M2 U2, as the cube reports it (an M2 is R2 L2 with the frame turned over).
+        let alg = "R R L L D D R R L L U U"
+        let r = analyze(alg)
+        XCTAssertEqual(r.map { kind($0.type) }, ["edge2e2e"])
+        let after = analyze(alg + " R' D' R U U R' D R U U")
+        XCTAssertEqual(after.map { kind($0.type) }, ["edge2e2e", "cornerCycle"])
+    }
+
+    /// Two comms through the same two pieces compose to a 2e2e / 2c2c. They must stay two comms.
+    func testOrdinaryCommsAreNeverReadAsRareCases() {
+        let comm = "R' D' R U U R' D R U U"
+        let inverseOfAnother = "U R' D' R U U R' D R U"
+        let r = analyze(comm + " " + inverseOfAnother)
+        XCTAssertFalse(r.contains { ["edge2e2e", "corner2c2c"].contains(kind($0.type)) })
+        XCTAssertFalse(r.contains { kind($0.type) == "mistake" })
+    }
+
+    /// normal #4295: a corner comm run into a J-perm with one cancelled move. The net state is
+    /// a T2C, and the seam is outside the search shortlist — it used to read "LTCT".
+    func testCommIntoParityIsNotAT2C() {
+        let r = analyze("R' D R U U R' D' R U' R' U' R U R' F' R U R' U' R' F R R U' U'")
+        XCTAssertEqual(r.map { kind($0.type) }, ["cornerCycle", "parity"])
+        // The seam convention every consumer relies on: the synthetic moves carry no raw index
+        // and the real ones still partition the stream in order.
+        XCTAssertEqual(r.flatMap(\.rawIndices).compactMap { $0 }, Array(0..<25))
+        XCTAssertEqual(r[0].canceledMoves, r[0].moves.last)
+        XCTAssertNil(r[0].rawIndices.last!)
+        XCTAssertNil(r[1].rawIndices.first!)
+        XCTAssertLessThan(r[0].endTime, r[1].startTime)
+    }
+
+    /// A published T2C alg is one alg, labeled by its swaps and the twisted buffer.
+    func testPublishedT2CIsRecognized() {
+        // R' U L U' R U L2 U2 L U L' U L
+        let r = analyze("R' U L U' R U L L U U L U L' U L")
+        guard r.count == 1, case .t2c(let edges, let stickers, let letters) = r[0].type else {
+            return XCTFail("expected one T2C, got \(r.map(\.type))")
+        }
+        XCTAssertEqual(edges, "UF-UR")
+        XCTAssertEqual(stickers, "UFL-UBL-FLU")
+        XCTAssertEqual(letters, ["UFL", "UBL", "FLU"].compactMap(DisplayLetters.cornerSticker).joined())
+    }
+
+    /// The trainer's 126 T2C cases: distinct, disjoint from LTCT, and each one in the bundled db.
+    func testT2CCasesMatchTheDatabase() {
+        let cases = BLDPairGenerator.generateT2CCases()
+        XCTAssertEqual(cases.count, 126)
+        XCTAssertEqual(Set(cases.map(\.pair)).count, 126)
+        let keys = Set(cases.map { AlgDatabase.stateKey($0.state) })
+        XCTAssertEqual(keys.count, 126)
+        XCTAssertTrue(keys.isDisjoint(with: BLDPairGenerator.generateLTCTCases()
+            .map { AlgDatabase.stateKey($0.state) }))
+        for c in cases {
+            XCTAssertFalse(AlgDatabase.shared.algs(solving: c.state, preferred: .ltct).isEmpty, c.pair)
+        }
+    }
+
+    /// A T2C is labeled by the targets it is memorized as: UBR → UBL → BRU is "CAI", spoken
+    /// "Cab I". Every label has to BE its case, i.e. comm(first two) then parity(third).
+    func testT2CLabelsAreTheTargetsShot() throws {
+        let savedBuffers = AppSettings.shared.cornerBuffers
+        let savedWords = AppSettings.shared.memoWords
+        defer {
+            AppSettings.shared.cornerBuffers = savedBuffers
+            AppSettings.shared.memoWords = savedWords
+        }
+        for buffers in [["UFR", "UBR"], ["UFR"], ["UFR", "BRU", "FDL"]] {
+            AppSettings.shared.cornerBuffers = buffers
+            var seen = Set<String>()
+            for c in BLDPairGenerator.generateT2CCases() {
+                let label = BLDPairGenerator.labelLetters(forPair: c.pair, type: .t2c)
+                let third = try XCTUnwrap(label.extra, c.pair)
+                XCTAssertTrue(seen.insert(label.pair + third).inserted)
+                // (The comm is built without the float-order exclusions of `letterMap`.)
+                AppSettings.shared.cornerBuffers = ["UFR"]
+                let comm = BLDPairGenerator.permuteCycleCorners(buffer: "UFR", cycle: label.pair)
+                let parity = try XCTUnwrap(BLDPairGenerator.parityState(
+                    order: .ceec, buffer: "UFR", swap: "UF-UR", letter: third))
+                XCTAssertEqual(comm.applying(parity), c.state, label.pair + third)
+                AppSettings.shared.cornerBuffers = buffers
+            }
+            XCTAssertEqual(seen.count, 126)
+        }
+        // The same reading the LTCT label uses: "AJ B" is comm(A, J) then parity(B).
+        AppSettings.shared.cornerBuffers = ["UFR"]
+        for c in BLDPairGenerator.generateLTCTCases() {
+            let third = try XCTUnwrap(BLDPairGenerator.labelLetters(forPair: c.pair, type: .ltct).extra)
+            let parity = try XCTUnwrap(BLDPairGenerator.parityState(
+                order: .ceec, buffer: "UFR", swap: "UF-UR", letter: third))
+            XCTAssertEqual(BLDPairGenerator.permuteCycleCorners(buffer: "UFR", cycle: c.pair)
+                .applying(parity), c.state, c.pair)
+        }
+
+        AppSettings.shared.cornerBuffers = ["UFR", "UBR"]
+        AppSettings.shared.memoWords = [DisplayLetters.corners("CA"): "Cab"]
+        let cai = DisplayLetters.caseLabel(category: "T2C", buffer: "UFR", letters: "AIY")
+        XCTAssertEqual(cai.text, DisplayLetters.corners("CAI"))
+        XCTAssertEqual(cai.word, "Cab " + DisplayLetters.corners("I"))
+        AppSettings.shared.memoWords = [:]
+        XCTAssertEqual(cai.word, cai.text, "no word for the pair: just the letters")
+    }
+}
+
+// MARK: - Labels follow the buffer sticker the user declared
+
+final class BufferOrientationLabelTests: XCTestCase {
+
+    private var savedEdges: [String] = []
+    private var savedCorners: [String] = []
+
+    override func setUp() {
+        savedEdges = AppSettings.shared.edgeBuffers
+        savedCorners = AppSettings.shared.cornerBuffers
+    }
+
+    override func tearDown() {
+        AppSettings.shared.edgeBuffers = savedEdges
+        AppSettings.shared.cornerBuffers = savedCorners
+    }
+
+    /// Whatever sticker the buffer is declared as, the reconstruction must letter a case with the
+    /// letters the trainer generated it from. An FU buffer used to be lettered as if it were UF.
+    func testEveryBufferOrientationReadsBackItsOwnLetters() throws {
+        for buffer in ["UF", "FU", "BU", "DF"] {
+            AppSettings.shared.edgeBuffers = [buffer]
+            for pair in BLDPairGenerator.marathonPool(type: .edge, buffer: buffer) {
+                let state = try XCTUnwrap(BLDPairGenerator.expectedState(type: .edge, buffer: buffer, pair: pair))
+                guard case .edgeCycle(let letters, _, let shown)? = SolveAnalyzer.detectAlgType(state) else {
+                    return XCTFail("\(buffer) \(pair) not recognized")
+                }
+                XCTAssertEqual(letters, DisplayLetters.edges(pair))
+                XCTAssertEqual(shown, buffer)
+            }
+        }
+        for buffer in ["UFR", "RFU", "FRU"] {
+            AppSettings.shared.cornerBuffers = [buffer]
+            for pair in BLDPairGenerator.marathonPool(type: .corner, buffer: buffer) {
+                let state = try XCTUnwrap(BLDPairGenerator.expectedState(type: .corner, buffer: buffer, pair: pair))
+                guard case .cornerCycle(let letters, _, let shown)? = SolveAnalyzer.detectAlgType(state) else {
+                    return XCTFail("\(buffer) \(pair) not recognized")
+                }
+                XCTAssertEqual(letters, DisplayLetters.corners(pair))
+                XCTAssertEqual(shown, buffer)
+            }
+        }
+    }
+}
+
 final class AlgDatabaseCaseAlgsTests: XCTestCase {
 
     func testCornerPairStateHasDatabaseAlgs() throws {
@@ -754,7 +924,7 @@ final class AlgDatabaseMatchTests: XCTestCase {
             from: [execution(pair: "AB", moves: moves)], preferred: .corner)
         XCTAssertEqual(outcome.learnedMains, ["AB"])
         XCTAssertTrue(outcome.choices.isEmpty)
-        XCTAssertTrue(outcome.unknown.isEmpty)
+        XCTAssertTrue(outcome.newAlgs.isEmpty)
         XCTAssertEqual(UserAlgStore.shared.mainAlg(forCase: caseKey), learned)
         XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .assigned)
     }
@@ -807,75 +977,138 @@ final class AlgDatabaseMatchTests: XCTestCase {
         XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .assigned)
     }
 
-    /// An execution the db can't explain in ANY reading is reported as an alg to add by hand,
-    /// carrying the moves the "add your own alg" flow is seeded with. Nothing is guessed and
-    /// nothing is recorded — only the user knows what they turned.
-    func testTrainingReportsUnknownExecution() throws {
-        // A stream no published alg explains in any reading. `match` covers all of them
-        // (identity, rotation orbit, setup conjugate, cyclic shift), so its miss is exactly the
-        // condition `learnAlgs` calls unknown — several candidates in case the db grows one.
-        let candidates: [[String]] = [
-            ["R", "U", "F'", "L", "D2", "B", "R'", "U2", "L'", "F"],
-            ["U", "R2", "F", "B'", "L", "D", "R", "U'", "B2", "L'"],
-        ]
-        let moves = try XCTUnwrap(candidates.first { AlgDatabase.shared.match(for: probe($0)) == nil },
-                                  "every candidate stream is in the db — pick another")
-
-        var state = CubeState()
-        for m in moves { state.applyMoveString(m) }
-        let caseKey = AlgDatabase.stateKey(state)
-        let previousMain = UserAlgStore.shared.mainAlg(forCase: caseKey)
-        defer { UserAlgStore.shared.setMainAlg(previousMain, forCase: caseKey) }
-        UserAlgStore.shared.setMainAlg(nil, forCase: caseKey)
-
-        let outcome = AlgDatabase.shared.learnAlgs(
-            from: [execution(pair: "EF", moves: moves)], preferred: .corner)
-        XCTAssertTrue(outcome.learnedMains.isEmpty)
-        XCTAssertTrue(outcome.choices.isEmpty)
-        XCTAssertEqual(outcome.unknown.map(\.pair), ["EF"])
-        XCTAssertEqual(outcome.unknown.first?.moves, moves)
-        XCTAssertEqual(outcome.unknown.first?.caseKey, caseKey)
-        // Still nothing recorded — the user has to spell the alg out first.
-        XCTAssertNil(UserAlgStore.shared.mainAlg(forCase: caseKey))
+    /// Forget everything the tests below record for a case, and put the user's main alg back.
+    private func withCleanCase(_ moves: [String], _ body: (String) throws -> Void) rethrows {
+        let caseKey = AlgDatabase.stateKey(execution(pair: "", moves: moves).state)
+        let store = UserAlgStore.shared, custom = UserCustomAlgStore.shared
+        let previousMain = store.mainAlg(forCase: caseKey)
+        let previousAlts = store.alternatives(forCase: caseKey)
+        func clear() {
+            custom.entries(forState: caseKey).forEach(custom.discard)
+            store.allAlgs(forCase: caseKey).forEach { store.removeAlg($0, forCase: caseKey) }
+        }
+        clear()
+        defer {
+            clear()
+            store.setMainAlg(previousMain, forCase: caseKey)
+            previousAlts.forEach { store.addAlternative($0, forCase: caseKey) }
+        }
+        try body(caseKey)
     }
 
-    /// An execution the db explains only as a REGRIPPED (rotation-orbit) reading of a published
-    /// alg is a known alg, not a new one: it must never be offered as one to add — and it must
-    /// still be LEARNED, or the case keeps a red book icon no session can ever clear. What gets
-    /// filed is the wrapped `x' <alg> x` form, since the bare db alg solves the rotated case.
-    func testTrainingLearnsRegrippedAlg() throws {
-        let moves = ["L'", "U'", "L", "D2", "L'", "U", "L", "D2"]
-        // The same alg with the cube held rotated: every face relabeled through one rotation.
-        let rotated = try XCTUnwrap(RawMoveKey.rotationOrbit.dropFirst().first)
-        let regripped = moves.map { move -> String in
-            guard let face = move.first, let mapped = rotated.map[face] else { return move }
-            return String(mapped) + move.dropFirst()
-        }
-        var state = CubeState()
-        for m in regripped { state.applyMoveString(m) }
-        let caseKey = AlgDatabase.stateKey(state)
-        let previousMain = UserAlgStore.shared.mainAlg(forCase: caseKey)
-        defer {
-            UserAlgStore.shared.setMainAlg(previousMain, forCase: caseKey)
-            UserAlgStore.shared.clearChoice(forCase: caseKey)
-        }
-        UserAlgStore.shared.setMainAlg(nil, forCase: caseKey)
-        UserAlgStore.shared.clearChoice(forCase: caseKey)
+    /// The reported bug: this alg isn't published, but it READS as a published one turned with an
+    /// x2 regrip. It used to be announced as "alternative recorded" and filed under that wrapped
+    /// text, which no list of the case's algs contains — so it was nowhere to be found.
+    private let reportedNewAlg = ["R'", "D", "R", "R", "U'", "R'", "D", "R", "U",
+                                  "R'", "D'", "R'", "D'", "R"]
+    private let reportedNewAlgText = "R' D R2 U' R' D R U R' D' R' D' R"
 
-        let outcome = AlgDatabase.shared.learnAlgs(
-            from: [execution(pair: "GH", moves: regripped)], preferred: .corner)
-        XCTAssertTrue(outcome.unknown.isEmpty,
-                      "a regripped published alg is not an alg the user has to add")
-        if case .unassigned = UserAlgStore.shared.status(forCase: caseKey) {
-            XCTFail("a regripped execution must leave the case assigned or asking, never red")
+    func testTrainingRecordsNewAlgAndAsksForItsSpelling() throws {
+        try withCleanCase(reportedNewAlg) { caseKey in
+            let run = execution(pair: "EF", moves: reportedNewAlg)
+            let outcome = AlgDatabase.shared.learnAlgs(from: [run], preferred: .corner)
+            XCTAssertEqual(outcome.newAlgs.map(\.pair), ["EF"])
+            XCTAssertEqual(outcome.newAlgs.first?.moves, reportedNewAlg)
+            XCTAssertTrue(outcome.learnedMains.isEmpty && outcome.learnedAlternatives.isEmpty,
+                          "a new alg is reported once, as new")
+
+            // Recorded, findable in the case's alg list, and waiting for the user.
+            XCTAssertEqual(UserAlgStore.shared.mainAlg(forCase: caseKey), reportedNewAlgText)
+            XCTAssertTrue(AlgDatabase.shared.algs(solving: run.state, preferred: .corner)
+                .contains { $0.display == reportedNewAlgText })
+            XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .needsInput)
+            let entry = try XCTUnwrap(UserCustomAlgStore.shared.unspelled(forState: caseKey).first)
+            XCTAssertEqual(RawMoveKey.canonical(entry.executedMoves).key, entry.rawKey)
+
+            // Executing it again is no news.
+            let again = AlgDatabase.shared.learnAlgs(from: [run], preferred: .corner)
+            XCTAssertTrue(again.newAlgs.isEmpty && again.learnedMains.isEmpty
+                          && again.learnedAlternatives.isEmpty)
+
+            // Spelling it out replaces the guess everywhere and settles the question.
+            let spelled = "R' D R2 U' R' D R U R' D' R' D' r x'"
+            UserCustomAlgStore.shared.add(CustomAlgEntry(
+                table: entry.table, rawKey: entry.rawKey, stateKey: caseKey, display: spelled))
+            XCTAssertEqual(UserAlgStore.shared.allAlgs(forCase: caseKey), [spelled])
+            XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .assigned)
+            XCTAssertFalse(AlgDatabase.shared.algs(solving: run.state, preferred: .corner)
+                .contains { $0.display == reportedNewAlgText })
         }
-        // The regripped stream may itself be a published key (the db carries M-mirrors), which
-        // is a plain identity hit; only a genuine orbit reading has to come back wrapped.
-        let key = RawMoveKey.canonical(regripped).key
-        let published = AlgDBTable.allCases.contains { AlgDatabase.shared.table($0)?[key] != nil }
-        if !published, let main = UserAlgStore.shared.mainAlg(forCase: caseKey) {
-            XCTAssertTrue(["x", "y", "z"].contains(where: { main.hasPrefix($0) }),
-                          "an orbit reading must be learned as its regrip conjugate: \(main)")
+    }
+
+    /// With a main alg already set, the new alg joins as an alternative — and discarding it
+    /// leaves the case exactly as it was.
+    func testNewAlgBecomesAlternativeAndCanBeDiscarded() throws {
+        try withCleanCase(reportedNewAlg) { caseKey in
+            UserAlgStore.shared.setMainAlg("some other alg", forCase: caseKey)
+            _ = AlgDatabase.shared.learnAlgs(
+                from: [execution(pair: "EF", moves: reportedNewAlg)], preferred: .corner)
+            XCTAssertEqual(UserAlgStore.shared.mainAlg(forCase: caseKey), "some other alg")
+            XCTAssertEqual(UserAlgStore.shared.alternatives(forCase: caseKey), [reportedNewAlgText])
+
+            let entry = try XCTUnwrap(UserCustomAlgStore.shared.unspelled(forState: caseKey).first)
+            UserCustomAlgStore.shared.discard(entry)
+            XCTAssertEqual(UserAlgStore.shared.allAlgs(forCase: caseKey), ["some other alg"])
+            XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .assigned)
+            XCTAssertNil(AlgDatabase.shared.table(.corner)?[entry.rawKey])
+        }
+    }
+
+    /// What the bug left behind on a device — the same moves filed as a wrapped reading — is
+    /// taken over by the recorded alg instead of sitting next to it.
+    func testNewAlgReplacesItsOldWrappedText() throws {
+        try withCleanCase(reportedNewAlg) { caseKey in
+            let wrapped = "x2 R' U R2 D' R' U R D R' U' R' U' R x2"   // what it was filed as
+            UserAlgStore.shared.setMainAlg("some other alg", forCase: caseKey)
+            UserAlgStore.shared.addAlternative(wrapped, forCase: caseKey)
+            _ = AlgDatabase.shared.learnAlgs(
+                from: [execution(pair: "EF", moves: reportedNewAlg)], preferred: .corner)
+            XCTAssertEqual(UserAlgStore.shared.alternatives(forCase: caseKey), [reportedNewAlgText])
+        }
+    }
+
+    /// Solve mode records a new alg the same way, and the reconstruction then recognizes the row.
+    func testCleanSolveRecordsNewAlg() throws {
+        try withCleanCase(reportedNewAlg) { caseKey in
+            AlgDatabase.shared.registerAlgUsage(from: [probeCycle(reportedNewAlg)])
+            XCTAssertEqual(UserAlgStore.shared.mainAlg(forCase: caseKey), reportedNewAlgText)
+            XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .needsInput)
+            let match = try XCTUnwrap(AlgDatabase.shared.match(for: probeCycle(reportedNewAlg)))
+            XCTAssertFalse(match.isConjugate)
+            XCTAssertEqual(match.displayAlg, reportedNewAlgText)
+        }
+    }
+
+    /// An execution with a taken-back mistake in it is not a clean performance of anything.
+    func testNewAlgIsNotLearnedFromCorrectedExecution() throws {
+        let fumbled = ["U", "U'"] + reportedNewAlg
+        withCleanCase(fumbled) { caseKey in
+            let outcome = AlgDatabase.shared.learnAlgs(
+                from: [execution(pair: "EF", moves: fumbled)], preferred: .corner)
+            XCTAssertTrue(outcome.newAlgs.isEmpty)
+            XCTAssertTrue(UserAlgStore.shared.allAlgs(forCase: caseKey).isEmpty)
+        }
+    }
+
+    /// A published alg turned with the cube held differently isn't published for THIS case, so
+    /// it is recorded and asked about like any other new alg — the user says whether they
+    /// regripped. When its notation has slices in it, the guess keeps that notation.
+    func testRegrippedPublishedAlgIsRecordedAsNew() throws {
+        let published = "U2 M' U' M U2 M U M'"
+        let outer = try XCTUnwrap(AlgCorrectionInsert.outerMoves(
+            of: (["x"] + published.split(separator: " ").map(String.init) + ["x'"])))
+        let key = RawMoveKey.canonical(outer).key
+        guard !AlgDBTable.allCases.contains(where: { AlgDatabase.shared.table($0)?[key] != nil })
+        else { throw XCTSkip("the db now publishes this alg in the rotated frame too") }
+
+        try withCleanCase(outer) { caseKey in
+            let outcome = AlgDatabase.shared.learnAlgs(
+                from: [execution(pair: "GH", moves: outer)], preferred: .edge)
+            XCTAssertEqual(outcome.newAlgs.map(\.pair), ["GH"])
+            XCTAssertEqual(UserAlgStore.shared.status(forCase: caseKey), .needsInput)
+            let guess = try XCTUnwrap(outcome.newAlgs.first?.guess)
+            XCTAssertEqual(AlgDatabase.rawKey(ofAlg: guess), key, "a guess must be the same moves")
+            XCTAssertTrue(guess.contains("M"), guess)
         }
     }
 

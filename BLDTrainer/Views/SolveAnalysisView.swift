@@ -20,8 +20,9 @@ struct SolveAnalysisView: View {
     /// rendered in yellow (mapped onto rows via each alg's `rawIndices`). Empty when the solve
     /// wasn't a localizable DNF.
     var extraMoveIndices: Set<Int> = []
-    /// Live cube, when available — enables the "Add your own alg" affordances (ambiguous rows
-    /// and unrecognized rows). Nil (e.g. a history reconstruction with no cube) hides them.
+    /// Live cube, when available — enables the ambiguous rows' "Add your own alg", which is
+    /// captured on the cube. (Unrecognized and newly recorded rows don't need one: their moves
+    /// are already in the solve.)
     var bluetooth: BluetoothManager? = nil
     /// The stored solve this reconstruction belongs to, when there is one — picking "which alg
     /// did I do" on a row writes the choice back onto that entry so the solve reopens showing
@@ -300,8 +301,8 @@ struct SolveAnalysisView: View {
         let commentText: Text
         let plain: String
         let picker: AmbiguousAlgPickerInfo?
-        /// Set on an unrecognized row when a cube is available — tapping the moves opens the
-        /// custom-alg capture flow for this case.
+        /// Set on a row whose alg isn't published — unrecognized, or auto-recorded as a new alg
+        /// and still waiting to be spelled out. Tapping the moves opens the spelling flow.
         var addContext: AddAlgContext? = nil
         /// This alg's execution span — the row is highlighted while the playback
         /// cursor sits inside it.
@@ -347,9 +348,8 @@ struct SolveAnalysisView: View {
             })
         }
         .sheet(item: $addAlgContext) { ctx in
-            if let bluetooth {
-                AddCustomAlgView(target: ctx.target, preferred: ctx.preferred, bluetooth: bluetooth)
-            }
+            AddCustomAlgView(target: ctx.target, preferred: ctx.preferred,
+                             capturedMoves: ctx.capturedMoves, bluetooth: bluetooth)
         }
     }
 
@@ -551,6 +551,27 @@ struct SolveAnalysisView: View {
         let (label, color) = caseLabel(alg.type)
         comment(label, color)
         if row.match == nil && !isMistake { comment("not recognized", .red) }
+        // The alg isn't published for this case: let the user say how they turned it, seeded
+        // with the moves of this very row. A clean solve has already recorded it as theirs
+        // (`AlgDatabase.registerAlgUsage`), in which case the row asks; on any other solve the
+        // button is the way to record it. Rows carrying blamed DNF moves aren't their alg.
+        var addContext: AddAlgContext?
+        if !isMistake, highlightOffsets.isEmpty {
+            let target = replayState(alg.moves)
+            let key = RawMoveKey.canonical(alg.moves).key
+            let unspelled = customAlgs.unspelled(forState: AlgDatabase.stateKey(target))
+                .contains { $0.rawKey == key }
+            if unspelled || row.match?.rawKey != key {
+                addContext = AddAlgContext(target: target,
+                                           preferred: AlgDatabase.preferredTable(for: alg.type) ?? .corner,
+                                           capturedMoves: alg.moves)
+            }
+            if unspelled {
+                // A prompt, not part of the reconstruction — kept out of the copied text.
+                commentText = commentText
+                    + Text(" new alg, tap to say how you turned it").foregroundColor(.orange)
+            }
+        }
         if let canceled = alg.canceledMoves { comment("\(canceled) cancels into", .orange) }
         if let match = row.match, match.hadCorrections, match.correctionIndices.isEmpty {
             // Three identical turns in a row — can't localize which move cancelled.
@@ -560,13 +581,6 @@ struct SolveAnalysisView: View {
         if alg.endTime > 0 {
             comment(String(format: "%.2f/%.2f", alg.endTime, max(0, alg.endTime - prevEndTime)),
                     .secondary)
-        }
-
-        // Unrecognized row + a cube available → offer defining a custom alg for this case.
-        var addContext: AddAlgContext?
-        if row.match == nil, !isMistake, bluetooth != nil {
-            addContext = AddAlgContext(target: replayState(alg.moves),
-                                       preferred: AlgDatabase.preferredTable(for: alg.type) ?? .corner)
         }
 
         let font = Font.system(size: 13, weight: .medium, design: .monospaced)
@@ -777,6 +791,12 @@ struct SolveAnalysisView: View {
             return ("3-twist", .orange)
         case .ltct:
             return ("LTCT", .purple)
+        case .t2c(let edgeStickers, let stickers, let letters):
+            return ("T2C \(edgeStickers), \(stickers) (\(letters))", .purple)
+        case .edge2e2e(let stickers):
+            return ("2e2e \(stickers)", .blue)
+        case .corner2c2c(let stickers):
+            return ("2c2c \(stickers)", .green)
         case .mistake:
             return ("mistake somewhere here", .red)
         }
@@ -872,6 +892,8 @@ struct AmbiguousAlgPickerInfo: Identifiable {
 struct AddAlgContext: Identifiable {
     let target: CubeState
     let preferred: AlgDBTable
+    /// The execution to spell out; nil = capture one on the cube.
+    var capturedMoves: [String]? = nil
     var id: String { AlgDatabase.stateKey(target) + "|" + preferred.rawValue }
 }
 
@@ -1218,9 +1240,9 @@ private struct SolveExecutionGraphView: View {
     /// Same color per alg type as the reconstruction rows' icons/labels.
     private static func color(_ type: AlgType) -> Color {
         switch type {
-        case .edgeCycle, .edgeCycleNoBuffer, .edgeTwist: return .blue
-        case .cornerCycle, .cornerCycleNoBuffer, .cornerTwist: return .green
-        case .parity, .ltct: return .purple
+        case .edgeCycle, .edgeCycleNoBuffer, .edgeTwist, .edge2e2e: return .blue
+        case .cornerCycle, .cornerCycleNoBuffer, .cornerTwist, .corner2c2c: return .green
+        case .parity, .ltct, .t2c: return .purple
         case .corner3Twist: return .orange
         case .mistake: return .red
         }
@@ -1237,6 +1259,9 @@ private struct SolveExecutionGraphView: View {
         case .parity: return "Parity"
         case .corner3Twist: return "3-Twist"
         case .ltct: return "LTCT"
+        case .t2c(_, _, let letters): return "T2C (\(letters))"
+        case .edge2e2e: return "2e2e"
+        case .corner2c2c: return "2c2c"
         case .mistake: return "mistake somewhere here"
         }
     }

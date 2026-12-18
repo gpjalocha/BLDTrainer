@@ -24,6 +24,8 @@ struct TrainingConfig {
     /// 3-twist / 2-twist only: which U/D-layer subsets to train. Order-free (the two twisted
     /// corners are unordered), so there is no "DU".
     var twistSubsets: Set<String> = ["UU", "UD", "DD"]
+    /// T2C only: layers of the two swapped corners, order-free like `twistSubsets`.
+    var t2cSubsets: Set<String> = ["UU", "UD", "DD"]
     /// Parity only: the mental swap ("UF-UR" style token) and the solve order captured at
     /// session start — the cases differ per order (CEEC: corner targets, ECCE: edge targets).
     var paritySwap: String = "UF-UR"
@@ -125,6 +127,7 @@ struct TrainingConfig {
         case .corner:       return "corners BLD"
         case .edge:         return "edges BLD"
         case .ltct:         return "LTCT"
+        case .t2c:          return "T2C"
         case .corner3Twist: return "corners BLD 3-twists"
         case .corner2Twist: return "corners BLD 2-twists"
         case .edgeTwist:    return "edges BLD twists"
@@ -178,10 +181,9 @@ final class TrainingSessionViewModel: ObservableObject {
     /// the session finishes; answering a case removes it from the list. Skipping is fine —
     /// the questions persist in `UserAlgStore` and stay visible on the menu's alg table.
     @Published var algChoices: [AlgDatabase.TrainingAlgChoice] = []
-    /// Post-session auto-learn: cases whose execution matches no published alg at all (not as
-    /// executed, not regripped, not as any conjugate reading). Nothing can be picked for these
-    /// — the finished screen offers to record the executed moves as the user's own alg.
-    @Published var unknownAlgs: [AlgDatabase.TrainingUnknownAlg] = []
+    /// Post-session auto-learn: cases executed with an alg nobody published. Each is already
+    /// recorded as the user's own; the finished screen asks how the moves were turned.
+    @Published var newAlgs: [AlgDatabase.TrainingNewAlg] = []
     /// The latest completed case's verdict against `config.threshold`, driving the session
     /// screen's green (at or under) / red (over) blink. `id` advances on every completion so
     /// two greens in a row each blink.
@@ -258,7 +260,7 @@ final class TrainingSessionViewModel: ObservableObject {
         executions = [:]
         didLearnAlgs = false
         algChoices = []
-        unknownAlgs = []
+        newAlgs = []
         learnedMainAlgs = []
         learnedAlternativeAlgs = []
         advanceToNextPair()
@@ -280,6 +282,14 @@ final class TrainingSessionViewModel: ObservableObject {
     private func generatePairs() {
         if config.pieceType == .ltct {
             var cases = BLDPairGenerator.generateLTCTCases(subsets: config.ltctSubsets)
+            if let chosen = config.selectedPairs {
+                cases = cases.filter { chosen.contains($0.pair) }
+            }
+            setCases(drawCases(cases, pair: \.pair), pair: \.pair, state: \.state)
+            return
+        }
+        if config.pieceType == .t2c {
+            var cases = BLDPairGenerator.generateT2CCases(subsets: config.t2cSubsets)
             if let chosen = config.selectedPairs {
                 cases = cases.filter { chosen.contains($0.pair) }
             }
@@ -717,7 +727,7 @@ final class TrainingSessionViewModel: ObservableObject {
                 self.learnedMainAlgs = outcome.learnedMains.sorted()
                 self.learnedAlternativeAlgs = outcome.learnedAlternatives.sorted()
                 self.algChoices = outcome.choices.sorted { $0.pair < $1.pair }
-                self.unknownAlgs = outcome.unknown.sorted { $0.pair < $1.pair }
+                self.newAlgs = outcome.newAlgs.sorted { $0.pair < $1.pair }
             }
         }
     }
@@ -731,10 +741,9 @@ final class TrainingSessionViewModel: ObservableObject {
         algChoices.removeAll { $0.caseKey == choice.caseKey }
     }
 
-    /// The user spelled out their own alg for a case the db has none for. `UserCustomAlgStore`
-    /// has already recorded it and injected it into the lookup tables, so the case is settled.
-    func didAddAlg(for unknown: AlgDatabase.TrainingUnknownAlg) {
-        unknownAlgs.removeAll { $0.caseKey == unknown.caseKey }
+    /// The user spelled out a new alg (`UserCustomAlgStore` has already replaced the guess).
+    func didSpellAlg(_ alg: AlgDatabase.TrainingNewAlg) {
+        newAlgs.removeAll { $0.caseKey == alg.caseKey }
     }
 
     /// The blddb table this session's cases belong to — where a custom alg for one of them

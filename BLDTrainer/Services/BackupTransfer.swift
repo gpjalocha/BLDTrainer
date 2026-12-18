@@ -21,7 +21,7 @@ enum BackupSection: String, CaseIterable, Identifiable, Codable {
         case .solves:
             return "Full solves of every type (normal, corners only, edges only) with their raw move streams, so reconstructions come across too."
         case .training:
-            return "Every recorded alg attempt: corners, edges, LTCT, parity, 3-twists, 2-twists, e-flips."
+            return "Every recorded alg attempt: corners, edges, LTCT, T2C, parity, 3-twists, 2-twists, e-flips."
         case .algsAndSettings:
             return "Your main algs and custom algs, plus lettering scheme, memo words, buffers, solving orientation and solving order."
         }

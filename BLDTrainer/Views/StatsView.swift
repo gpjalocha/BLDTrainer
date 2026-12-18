@@ -27,7 +27,7 @@ struct StatsView: View {
 
     @State private var selectedCategory = "corners BLD"
     /// Non-nil = the "Solves" section is active (solve history list instead of pair stats).
-    /// Exactly one entry of the header dropdown (7 alg categories + 3 solve types) is active.
+    /// Exactly one entry of the header dropdown (8 alg categories + 3 solve types) is active.
     @State private var selectedSolveType: SolveType?
     @State private var selectedBuffer   = "UFR"
     @State private var sortColumn: AlgColumn = .pair
@@ -38,7 +38,7 @@ struct StatsView: View {
     @State private var algSheetInfo: CaseAlgSheetInfo?
     @State private var showCleanup = false
 
-    private let categories  = ["corners BLD", "edges BLD", "LTCT", "parity",
+    private let categories  = ["corners BLD", "edges BLD", "LTCT", "T2C", "parity",
                                "corners BLD 3-twists", "corners BLD 2-twists", "edges BLD twists"]
     private let ltctBufs    = ["UFR"]
 
@@ -59,7 +59,7 @@ struct StatsView: View {
     private var availableBuffers: [String] {
         switch selectedCategory {
         case "corners BLD", "corners BLD 3-twists": return bufferAxis(user: settings.cornerBuffers)
-        case "LTCT", "corners BLD 2-twists":        return ltctBufs
+        case "LTCT", "T2C", "corners BLD 2-twists": return ltctBufs
         case "edges BLD twists":                    return ["UF"]
         // Parity keys are "buffer swap" combinations — data-driven, since only the trained
         // combinations are worth listing.
@@ -113,7 +113,7 @@ struct StatsView: View {
                 ?? .unassigned
             return AlgRow(pair: pair, display: display,
                           // no word set → don't echo the letters back
-                          memo: word == label.memoPair ? "" : word,
+                          memo: label.hasWord ? word : "",
                           n: entry.count, avg5: entry.avgTotal5, tps5: entry.avgTPS5,
                           state: state, algStatus: status)
         }
@@ -242,6 +242,7 @@ struct StatsView: View {
         case "edges BLD":            return .edge
         case "edges BLD twists":     return .edgeTwist
         case "LTCT":                 return .ltct
+        case "T2C":                  return .t2c
         case "parity":               return .parity
         case "corners BLD 3-twists": return .corner3Twist
         case "corners BLD 2-twists": return .corner2Twist
@@ -259,7 +260,7 @@ struct StatsView: View {
         }
     }
 
-    /// The 10 mutually exclusive content selectors — 7 single-alg categories + 3 solve types —
+    /// The 11 mutually exclusive content selectors — 8 single-alg categories + 3 solve types —
     /// as one navigation-title dropdown. They used to be a 7-button grid plus a 3-button row
     /// under a large "Stats" title, which ate a third of the screen before any data showed.
     private var selectionMenu: some View {

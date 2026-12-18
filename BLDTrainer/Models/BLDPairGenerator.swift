@@ -256,7 +256,94 @@ struct BLDPairGenerator {
         return result
     }
 
-    // MARK: - Expected state for a pair
+    // MARK: - T2C (twisted 2-corner)
+
+    struct T2CCase {
+        /// THREE canonical letters: the two swapped corners' stickers, then the UFR sticker that
+        /// names the buffer's twist ("ADY"). This is the STORED identity only; on screen the case
+        /// is labeled by the targets it is memorized as (`t2cTargets`, "CAI").
+        let pair: String
+        let state: CubeState
+        let subset: String  // "UU", "UD", "DD" — layers of the two swapped corners (unordered)
+    }
+
+    /// Every T2C case: the UF-UR swap plus two non-buffer corners swapped, with the buffer (UFR)
+    /// home but twisted — what is left when corners end on a twisted buffer and one unsolved
+    /// swap. C(7,2) × 3 × 2 = 126 cases, exactly the 126 of blddb's 378 "ltct" cases whose
+    /// twisted corner is the buffer (`generateLTCTCases` is the other 252).
+    ///
+    /// Same conventions as `ltctState`: the first corner is shot from its home sticker to
+    /// `cornersRev[targetTwist][j]`, and the buffer's twist is named by its shooting target
+    /// `cornersRev[(3 - twistDir) % 3][0]` — which is also how blddb letters these cases.
+    static func generateT2CCases(subsets: Set<String>? = nil) -> [T2CCase] {
+        var result: [T2CCase] = []
+        func letter(_ piece: Int, _ ori: Int) -> String? {
+            StickerMap.cornersRev[ori]?[piece].flatMap { LetterStickers.cornersToLetter[$0] }
+        }
+        for i in 1..<8 {
+            for j in (i + 1)..<8 {
+                let subset = (i <= 3 ? "U" : "D") + (j <= 3 ? "U" : "D")
+                if let filter = subsets, !filter.contains(subset) { continue }
+                for targetTwist in 0...2 {
+                    for twistDir in 1...2 {
+                        guard let from = letter(i, 0), let to = letter(j, targetTwist),
+                              let twist = letter(0, (3 - twistDir) % 3) else { continue }
+                        result.append(T2CCase(pair: from + to + twist,
+                                              state: t2cState(i, j, targetTwist: targetTwist,
+                                                              twistDir: twistDir),
+                                              subset: subset))
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private static func t2cState(_ i: Int, _ j: Int, targetTwist: Int, twistDir: Int) -> CubeState {
+        var state = CubeState()
+        state.ep[0] = 1; state.ep[1] = 0
+        state.cp[i] = j; state.cp[j] = i
+        state.co[0] = twistDir
+        state.co[j] = targetTwist
+        state.co[i] = (6 - targetTwist - twistDir) % 3
+        return state
+    }
+
+    /// The three stickers a T2C is memorized as: shoot the buffer to the first corner, then to
+    /// the second, then back to the first at another sticker — UBR → UBL → BRU is "CAI". In alg
+    /// terms the comm to the first two followed by the parity to the third.
+    ///
+    /// Any of the six stickers of the two corners could start the cycle. The one that does is the
+    /// user's own floating buffer when one is involved (shot from the sticker they declared),
+    /// otherwise the first corner in piece order (U layer before D), from its U/D sticker.
+    ///
+    /// With the lead at orientation `a`, composing comm(lead, b) with parity(c) leaves
+    /// `co[other] = b − a` and `co[buffer] = a − c`, hence the two lines below.
+    static func t2cTargets(_ state: CubeState, buffer: Int = 0) -> [String]? {
+        let swapped = (0..<8).filter { state.cp[$0] != $0 }
+            .sorted { rank($0) < rank($1) }
+        guard swapped.count == 2, let lead = swapped.first, let other = swapped.last,
+              state.co[buffer] != 0 else { return nil }
+        let from = BLDBuffers.shootingSticker(ofPiece: lead, type: .corner)
+        let second = StickerMap.cornersRev[(from.ori + state.co[other]) % 3]?[other]
+        let third = StickerMap.cornersRev[(from.ori + 3 - state.co[buffer]) % 3]?[lead]
+        guard let second, let third else { return nil }
+        return [from.name, second, third]
+
+        func rank(_ piece: Int) -> Int {
+            BLDBuffers.rank(ofPiece: piece, type: .corner) ?? BLDBuffers.corners.count + piece
+        }
+    }
+
+    /// The letters of `t2cTargets` for a stored T2C pair.
+    private static func t2cLabelLetters(_ pair: String) -> [String]? {
+        let stickers = pair.map { LetterStickers.corners[String($0)].flatMap { StickerMap.corners[$0] } }
+        guard stickers.count == 3, let i = stickers[0], let j = stickers[1], let twist = stickers[2],
+              i.0 != j.0 else { return nil }
+        let state = t2cState(i.0, j.0, targetTwist: j.1, twistDir: (3 - twist.1) % 3)
+        let letters = t2cTargets(state)?.compactMap { LetterStickers.cornersToLetter[$0] }
+        return letters?.count == 3 ? letters : nil
+    }
 
     // MARK: - Corner 3-Twist
 
@@ -396,12 +483,18 @@ struct BLDPairGenerator {
     ///   "buffer + corner": the stored "X…" pair displays as "…<home letter>" ("XJ" → "JB").
     ///   The buffer's own twist is implied — it is whatever the other corner's isn't.
     ///
+    /// - A **T2C** is memorized as three targets (`t2cTargets`): the stored "AIY" displays as
+    ///   "CAI", its memo word looked up by the first two ("Cab I").
+    ///
     /// Returns the (possibly rewritten) two-letter pair plus an optional extra letter.
     static func labelLetters(forPair pair: String, type: PieceType) -> (pair: String, extra: String?) {
         switch type {
         case .ltct:
             guard pair.count == 2, let last = pair.last else { return (pair, nil) }
             return (pair, cornerHomeLetter(forLetter: String(last)))
+        case .t2c:
+            guard let letters = t2cLabelLetters(pair) else { return (pair, nil) }
+            return (letters[0] + letters[1], letters[2])
         case .corner2Twist:
             return (corner2TwistLabelPair(pair) ?? pair, nil)
         default:
@@ -518,7 +611,7 @@ struct BLDPairGenerator {
         switch type {
         case .corner: return permuteCycleCorners(buffer: buffer, cycle: pair)
         case .edge:   return permuteCycleEdges(buffer: buffer, cycle: pair)
-        case .ltct, .corner3Twist, .corner2Twist, .edgeTwist, .parity:
+        case .ltct, .t2c, .corner3Twist, .corner2Twist, .edgeTwist, .parity:
             return nil  // generated via dedicated case generators
         }
     }
@@ -545,6 +638,8 @@ struct BLDPairGenerator {
             return pairs.reduce(into: [:]) { $0[$1] = expectedState(type: .edge, buffer: buffer, pair: $1) }
         case "LTCT":
             return generateLTCTCases().reduce(into: [:]) { $0[$1.pair] = $1.state }
+        case "T2C":
+            return generateT2CCases().reduce(into: [:]) { $0[$1.pair] = $1.state }
         case "corners BLD 3-twists":
             return generateCorner3TwistCases().reduce(into: [:]) { $0[$1.pair] = $1.state }
         case "corners BLD 2-twists":

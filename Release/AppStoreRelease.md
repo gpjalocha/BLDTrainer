@@ -84,6 +84,18 @@ main features working.
 
 ### Step 5: Fill in App Store Connect
 
+**Status (5 December 2026, filled in by Claude):** done and saved: the 1.3 version page text
+(promotional text, description, keywords, support URL, version 1.3, review notes with a
+`<VIDEO LINK>` placeholder, manual release), App Information (subtitle, Utilities/Education,
+content rights, the new 7-step age questionnaire → 4+), privacy policy URL switched from the old
+gist to the repo's PRIVACY.md, price Free, availability 174 countries **excluding China
+mainland** (China now requires a Security Assessment and an AIGC declaration). DSA status was
+already "non-trader". Still yours: press **Publish** on App Privacy, fill in the copyright and
+review contact (name, phone, email: all three are required together), the video link,
+screenshots (the "App Previews and Screenshots" tab), build 11. The store name is
+**3x3 BLD Trainer**. Ignore the "macOS App 1.0" record: the iPad app reaches Apple silicon Macs
+through Pricing and Availability without it.
+
 In appstoreconnect.apple.com ▸ Apps ▸ BLD Trainer (the TestFlight record is the same app):
 
 1. **App Information:**

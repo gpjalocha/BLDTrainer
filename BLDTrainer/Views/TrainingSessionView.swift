@@ -11,8 +11,8 @@ struct TrainingSessionView: View {
     @StateObject private var holder = ViewModelHolder()
     /// Non-nil = the finished screen's "which alg did you use?" sheet is up.
     @State private var algChoice: AlgDatabase.TrainingAlgChoice?
-    /// Non-nil = the "add your own alg" sheet is up for a case the db has no alg for.
-    @State private var unknownAlg: AlgDatabase.TrainingUnknownAlg?
+    /// Non-nil = the "how did you turn it" sheet is up for a newly recorded alg.
+    @State private var newAlg: AlgDatabase.TrainingNewAlg?
 
     var body: some View {
         NavigationStack {
@@ -81,13 +81,13 @@ struct TrainingSessionView: View {
         }
         // Same reason as above: it is attached at the top level, not inside the section whose
         // last row disappears the moment the alg is saved.
-        .sheet(item: $unknownAlg) { unknown in
-            AddCustomAlgView(target: unknown.state,
+        .sheet(item: $newAlg) { alg in
+            AddCustomAlgView(target: alg.state,
                              preferred: holder.viewModel?.preferredAlgTable
                                         ?? AlgDatabase.preferredTable(forTraining: config.pieceType),
-                             capturedMoves: unknown.moves,
+                             capturedMoves: alg.moves,
                              bluetooth: bluetooth) {
-                holder.viewModel?.didAddAlg(for: unknown)
+                holder.viewModel?.didSpellAlg(alg)
             }
         }
     }
@@ -415,7 +415,7 @@ struct TrainingSessionView: View {
     @ViewBuilder
     private func algLearningSection(vm: TrainingSessionViewModel) -> some View {
         let learned = vm.learnedMainAlgs.count + vm.learnedAlternativeAlgs.count
-        if learned > 0 || !vm.algChoices.isEmpty || !vm.unknownAlgs.isEmpty {
+        if learned > 0 || !vm.algChoices.isEmpty || !vm.newAlgs.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 if learned > 0 {
                     Label(learnedSummary(vm: vm), systemImage: "checkmark.seal.fill")
@@ -443,35 +443,31 @@ struct TrainingSessionView: View {
                     }
                 }
 
-                unknownAlgSection(vm: vm)
+                newAlgSection(vm: vm)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
         }
     }
 
-    /// Cases whose execution matches nothing published — the db has no alg with those moves in
-    /// any reading (as executed, regripped, or as a setup/cyclic conjugate). Nothing can be
-    /// picked, so the offer is to keep what the cube saw: tapping opens the same spelling flow
-    /// as "add your own alg", seeded with the executed moves instead of a fresh capture.
+    /// Cases executed with an alg nobody published. They are already recorded as the user's own,
+    /// but the cube can't tell a slice or a wide from its outer turns, so this asks: tapping
+    /// opens the "add your own alg" spelling flow seeded with the executed moves.
     @ViewBuilder
-    private func unknownAlgSection(vm: TrainingSessionViewModel) -> some View {
-        if !vm.unknownAlgs.isEmpty {
-            Text("Not in the alg database (\(vm.unknownAlgs.count))")
+    private func newAlgSection(vm: TrainingSessionViewModel) -> some View {
+        if !vm.newAlgs.isEmpty {
+            Text("New algs recorded (\(vm.newAlgs.count))")
                 .font(.headline)
                 .foregroundColor(.blue)
-            Text("These executions don't match any published alg. Tap one to save what you "
-                 + "turned as your own alg for the case — you pick the grip and spell out "
-                 + "each move (slice, wide, outer), then keep it as your main alg or an "
-                 + "alternative.")
+            Text("These aren't in the alg database, so they were saved as your own. Tap one to "
+                 + "say how you turned it (grip, slices, wides). You can answer later — the "
+                 + "training menu marks them with an orange book icon.")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
-            ForEach(vm.unknownAlgs) { unknown in
-                Button { unknownAlg = unknown } label: {
-                    caseActionRow(label: vm.displayLabel(unknown.pair),
-                                  detail: CustomAlgSpelling.reduceChords(unknown.moves)
-                                      .flatMap { $0 }.joined(separator: " "),
+            ForEach(vm.newAlgs) { alg in
+                Button { newAlg = alg } label: {
+                    caseActionRow(label: vm.displayLabel(alg.pair), detail: alg.guess,
                                   tint: .blue, detailMonospaced: true)
                 }
                 .buttonStyle(.plain)

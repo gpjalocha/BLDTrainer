@@ -5,8 +5,9 @@ import Foundation
 enum AlgType: Equatable {
     // `letters` are in the user's DISPLAY scheme (DisplayLetters) — analysis output is pure
     // presentation, never stored, so it labels with whatever scheme the user reads today.
-    // `buffer` is the home sticker of the buffer the cycle runs from (e.g. "UF"/"UR" for edges,
-    // "UFR"/"UBR" for corners). Compare against BLDBuffers.*.first to tell main vs floating.
+    // `buffer` is the sticker the cycle runs from, ORIENTED as the user declares it in Settings
+    // ("FU" when that is their buffer, not "UF") — the targets are named relative to it. Compare
+    // by piece (BLDBuffers.isMainBuffer) to tell main vs floating.
     case edgeCycle(letters: String, stickers: String, buffer: String)
     case cornerCycle(letters: String, stickers: String, buffer: String)
     // No declared buffer in the cycle. `letters` is the closed-cycle notation (pieces in order
@@ -18,6 +19,15 @@ enum AlgType: Equatable {
     case parity(edgeStickers: String, cornerStickers: String)
     case corner3Twist
     case ltct
+    /// Twisted 2-corner: two edges swapped plus two NON-buffer corners swapped, with the corner
+    /// buffer itself left twisted in place — the LTCT's sibling (blddb files it in the same
+    /// table). An LTCT swaps the buffer and twists some other corner.
+    /// `stickers`/`letters` are the three targets it is memorized as ("UBR-UBL-BRU" / "CAI").
+    case t2c(edgeStickers: String, stickers: String, letters: String)
+    /// Two pairs of edges swapped, nothing else touched. `stickers` is "UF-UB, DF-DB".
+    case edge2e2e(stickers: String)
+    /// Two pairs of corners swapped, nothing else touched.
+    case corner2c2c(stickers: String)
     case mistake
 }
 
@@ -86,7 +96,8 @@ struct SolveAnalyzer {
 
     // Checks if a JS-style diff vector matches any recognized single algorithm.
     // ep==3&&cp==0: edge 3-cycle; ep==0&&cp==3: corner 3-cycle; etc.
-    private static func isKnownAlgDiff(_ d: [Int]) -> Bool {
+    // `rare` additionally admits 2e2e / 2c2c — see `analyzeWithRarePass`.
+    private static func isKnownAlgDiff(_ d: [Int], rare: Bool) -> Bool {
         let ep = d[0], eo = d[1], cp = d[2], co = d[3]
         if ep == 0 && eo == 0 && cp == 0 && co == 0 { return true }  // solved
         if ep == 3 && cp == 0 && co == 0 { return true }               // edge 3-cycle
@@ -95,6 +106,8 @@ struct SolveAnalyzer {
         if ep == 0 && eo == 0 && cp == 0 && co == 2 { return true }    // corner twist
         if ep == 0 && eo == 0 && cp == 0 && co == 3 { return true }    // corner 3-twist
         if ep == 2 && cp == 2 { return true }                           // parity
+        if rare && ep == 4 && cp == 0 && co == 0 { return true }        // 2e2e
+        if rare && ep == 0 && eo == 0 && cp == 4 { return true }        // 2c2c
         return false
     }
 
@@ -109,8 +122,22 @@ struct SolveAnalyzer {
     // split — clean or cancelled — is still possible.
     private static func isLastResortType(_ t: AlgType) -> Bool {
         switch t {
-        case .ltct, .edgeCycleNoBuffer, .cornerCycleNoBuffer: return true
+        case .ltct, .t2c, .edgeCycleNoBuffer, .cornerCycleNoBuffer,
+             .edge2e2e, .corner2c2c: return true
         default: return false
+        }
+    }
+
+    /// Longest block (in reduced outer turns, so a slice counts two and a taken-back wobble none)
+    /// believable as ONE 2e2e / 2c2c alg. The longest genuine one on record is an 18-turn 2c2c;
+    /// a 40-turn stretch that happens to net two swaps is several algs with a slip in them, and
+    /// "mistake somewhere here" is the truer label for it.
+    private static let maxRareAlgTurns = 24
+
+    private static func isPlausibleLength(_ t: AlgType, _ moves: [String]) -> Bool {
+        switch t {
+        case .edge2e2e, .corner2c2c: return RawMoveKey.canonical(moves).reduced.count <= maxRareAlgTurns
+        default: return true
         }
     }
 
@@ -127,9 +154,24 @@ struct SolveAnalyzer {
         return BLDBuffers.rank(ofPiece: pieceIndex, type: type) ?? (order.count + pieceIndex)
     }
 
+    /// The sticker a piece is shot FROM: the user's declared buffer sticker when the piece is one
+    /// of their buffers (they may store any orientation — "FU", "RFU"), else its home sticker.
+    ///
+    /// The orientation is not cosmetic. A case's targets are named relative to the buffer
+    /// sticker, so the same cycle read from FU has every target flipped compared to UF: with the
+    /// buffer at orientation `ob`, a state built from stickers (buf, ob) → (t0, a) → (t1, b)
+    /// leaves `ori[t0] = a − ob` and `ori[t1] = b − a`. Every label here used to assume ob = 0.
+    private static func bufferSticker(_ piece: Int, _ type: PieceType) -> (name: String, ori: Int) {
+        BLDBuffers.shootingSticker(ofPiece: piece, type: type)
+    }
+
     // MARK: Case detection from state
 
-    static func detectAlgType(_ state: CubeState) -> AlgType? {
+    /// The single case `state` is, or nil. `rare` also recognizes 2e2e and 2c2c, which the
+    /// analyzer only does in its second pass (`analyzeWithRarePass`): two ordinary 3-cycles
+    /// sharing two pieces compose to exactly these states, so reading them as one case is only
+    /// right once every ordinary reading has failed.
+    static func detectAlgType(_ state: CubeState, rare: Bool = false) -> AlgType? {
         let ec = state.edgeCycleIndices.count
         let et = state.edgeTwistIndices.count
         let cc = state.cornerCycleIndices.count
@@ -146,8 +188,46 @@ struct SolveAnalyzer {
         }
         if ec == 2 && et == 0 && cc == 2 && ct == 0 { return detectParity(state) }
         if ec == 0 && et == 0 && cc == 0 && ct == 3 { return .corner3Twist }
-        if ec == 2 && cc == 2 && ct >= 1 { return .ltct }
+        if ec == 2 && cc == 2 && ct >= 1 { return detectT2C(state) ?? .ltct }
+        if rare && ec == 4 && et == 0 && cc == 0 && ct == 0 {
+            return .edge2e2e(stickers: swapPairs(state.ep, state.eo, type: .edge))
+        }
+        if rare && ec == 0 && et == 0 && cc == 4 && ct == 0 {
+            return .corner2c2c(stickers: swapPairs(state.cp, state.co, type: .corner))
+        }
         return nil
+    }
+
+    /// T2C: the main corner buffer is the ONE corner twisted in place and neither swapped
+    /// corner is it. nil = an LTCT (or an untidier relative of one).
+    private static func detectT2C(_ state: CubeState) -> AlgType? {
+        guard state.cornerTwistIndices.count == 1, let twisted = state.cornerTwistIndices.first,
+              bufferRank(twisted, .corner) == 0 else { return nil }
+        let targets = BLDPairGenerator.t2cTargets(state, buffer: twisted) ?? []
+        return .t2c(edgeStickers: swapPairs(state.ep, state.eo, type: .edge, fromBuffer: false),
+                    stickers: targets.joined(separator: "-"),
+                    letters: targets.map { DisplayLetters.cornerSticker($0) ?? "?" }.joined())
+    }
+
+    /// "A-B" for every swapped pair in a permutation made only of 2-cycles, joined by ", ".
+    /// Each pair is written like a 3-cycle's "buffer → target": the mainer piece leads with the
+    /// sticker it is shot from (`bufferSticker`), the other with the sticker that one shoots to.
+    /// `fromBuffer` false = a mental swap rather than a target shot from the buffer (the edge half
+    /// of a CEEC parity): written from home stickers, "UF-UR", the way the parity trainer names
+    /// swaps, whatever orientation the user's buffer is declared in.
+    private static func swapPairs(_ perm: [Int], _ ori: [Int], type: PieceType,
+                                  fromBuffer: Bool = true) -> String {
+        let rev = type == .edge ? StickerMap.edgesRev : StickerMap.cornersRev
+        return perm.indices.filter { perm[$0] != $0 }
+            .sorted { bufferRank($0, type) < bufferRank($1, type) }
+            .reduce(into: [(Int, Int)]()) { pairs, piece in
+                if !pairs.contains(where: { $0.1 == piece }) { pairs.append((piece, perm[piece])) }
+            }
+            .map { lead, target in
+                let from = fromBuffer ? bufferSticker(lead, type) : (name: rev[0]?[lead] ?? "?", ori: 0)
+                return from.name + "-" + (rev[(ori[target] + from.ori) % rev.count]?[target] ?? "?")
+            }
+            .joined(separator: ", ")
     }
 
     private static func detectEdgeCycle(_ state: CubeState) -> AlgType {
@@ -167,14 +247,14 @@ struct SolveAnalyzer {
                 cycle = [cycle[bufInd], cycle[(bufInd+1)%3], cycle[(bufInd+2)%3]]
             }
             let t0 = cycle[1], t1 = cycle[2]
-            let tw0 = state.eo[t0]
-            let tw1 = (2 + state.eo[t1] - tw0) % 2
+            let buf = bufferSticker(bufPiece, .edge)
+            let tw0 = (state.eo[t0] + buf.ori) % 2
+            let tw1 = (state.eo[t1] + tw0) % 2
             let s0 = StickerMap.edgesRev[tw0]?[t0] ?? "?"
             let s1 = StickerMap.edgesRev[tw1]?[t1] ?? "?"
             let l0 = DisplayLetters.edgeSticker(s0) ?? "?"
             let l1 = DisplayLetters.edgeSticker(s1) ?? "?"
-            let bufSticker = StickerMap.edgesRev[0]?[bufPiece] ?? "?"
-            return .edgeCycle(letters: l0+l1, stickers: s0+"-"+s1, buffer: bufSticker)
+            return .edgeCycle(letters: l0+l1, stickers: s0+"-"+s1, buffer: buf.name)
         } else {
             // Outside every declared buffer — closed-cycle notation (no buffer to anchor pairs).
             if state.ep[cycle[0]] != cycle[1] { cycle = [cycle[0], cycle[2], cycle[1]] }
@@ -201,14 +281,14 @@ struct SolveAnalyzer {
                 cycle = [cycle[bufInd], cycle[(bufInd+1)%3], cycle[(bufInd+2)%3]]
             }
             let t0 = cycle[1], t1 = cycle[2]
-            let tw0 = state.co[t0]
-            let tw1 = (3 + state.co[t1] + tw0) % 3
+            let buf = bufferSticker(bufPiece, .corner)
+            let tw0 = (state.co[t0] + buf.ori) % 3
+            let tw1 = (state.co[t1] + tw0) % 3
             let s0 = StickerMap.cornersRev[tw0]?[t0] ?? "?"
             let s1 = StickerMap.cornersRev[tw1]?[t1] ?? "?"
             let l0 = DisplayLetters.cornerSticker(s0) ?? "?"
             let l1 = DisplayLetters.cornerSticker(s1) ?? "?"
-            let bufSticker = StickerMap.cornersRev[0]?[bufPiece] ?? "?"
-            return .cornerCycle(letters: l0+l1, stickers: s0+"-"+s1, buffer: bufSticker)
+            return .cornerCycle(letters: l0+l1, stickers: s0+"-"+s1, buffer: buf.name)
         } else {
             if state.cp[cycle[0]] != cycle[1] { cycle = [cycle[0], cycle[2], cycle[1]] }
             let twists = [0, state.co[cycle[0]], (3 + state.co[cycle[1]] - state.co[cycle[0]]) % 3]
@@ -219,30 +299,21 @@ struct SolveAnalyzer {
     }
 
     private static func detectParity(_ state: CubeState) -> AlgType {
-        // Order each swapped pair buffer-first: the "mainer" buffer (e.g. UF before UB, UFR
-        // before UBR) leads; with no declared buffer in the pair, `bufferRank` falls back to
-        // piece order. Then label it exactly like a 3-cycle's "buffer → target" (see
-        // `detectCornerCycle`): the leading piece by its HOME sticker, the other by the sticker
-        // the buffer shoots to.
-        //
-        // The buffer's own sticker is what defines the swap ("shoot UFR to <target>"), so it is
-        // always the home one — printing whatever orientation the state happens to leave it in
-        // (`cornersRev[co[buffer]]`, what this used to do) named a sticker nobody memorizes:
-        // a UFR-FDL parity read as "RFU-FDL". The target then carries the whole twist, which is
-        // exactly `co` at its home position: a swap built from stickers (buf, oa) and (tgt, ob)
-        // leaves `co[tgt] = ob - oa`, so with the buffer at home (oa = 0) the target sticker is
-        // `cornersRev[co[tgt]]`. Edges follow the same rule — their flip lives in `eo` — which
-        // matters for ECCE solves, where the edge pair IS the buffer→target one.
-        let edC = state.edgeCycleIndices.sorted { bufferRank($0, .edge) < bufferRank($1, .edge) }
-        let corC = state.cornerCycleIndices.sorted { bufferRank($0, .corner) < bufferRank($1, .corner) }
-        let es = edC.enumerated()
-            .map { i, p in StickerMap.edgesRev[i == 0 ? 0 : state.eo[p]]?[p] ?? "?" }
-            .joined(separator: "-")
-        let cs = corC.enumerated()
-            .map { i, p in StickerMap.cornersRev[i == 0 ? 0 : state.co[p]]?[p] ?? "?" }
-            .joined(separator: "-")
+        // Each swapped pair is written like a 3-cycle's "buffer → target": the "mainer" piece
+        // (e.g. UF before UB, UFR before UBR; piece order when neither is a declared buffer)
+        // leads with the sticker it is shot from, the other with the sticker it is shot to.
+        // The buffer's own sticker is what defines the swap, so it is never printed at whatever
+        // orientation the state happens to leave it in — a UFR-FDL parity once read "RFU-FDL".
+        // Only the solve order's LAST piece type is actually shot; the other half is the mental
+        // swap (CEEC ends on corners, ECCE on edges).
+        let ceec = AppSettings.shared.solveOrder == .ceec
+        let es = swapPairs(state.ep, state.eo, type: .edge, fromBuffer: !ceec)
+        let cs = swapPairs(state.cp, state.co, type: .corner, fromBuffer: ceec)
         return .parity(edgeStickers: es, cornerStickers: cs)
     }
+
+    private static let singleMoves = ["R","R'","R2","U","U'","U2","F","F'","F2",
+                                      "D","D'","D2","L","L'","L2","B","B'","B2"]
 
     // MARK: - Main entry point (port of BLDStateRegisterHelper)
 
@@ -258,16 +329,66 @@ struct SolveAnalyzer {
     /// registers as one mistake block). Clean solves finish in ~1 ms and never come near it.
     private struct Deadline {
         let expiresAt: Date
+        /// Whether 2e2e / 2c2c may be recognized (the second pass — `analyzeWithRarePass`).
+        /// Travels with the deadline because it is threaded through exactly the same calls.
+        var rare = false
         var expired: Bool { Date() > expiresAt }
     }
 
     static func analyze(moves: [String], times: [Double], depthOneSize: Int = 8,
                         timeLimit: TimeInterval = 1.5) -> [AnalyzedAlg] {
-        var result: [AnalyzedAlg] = []
-        analyzeHelper(moves: moves, times: times, indices: moves.indices.map { $0 },
-                      depthOneSize: depthOneSize, result: &result,
-                      canceledMoves: nil, deadline: Deadline(expiresAt: Date().addingTimeInterval(timeLimit)))
-        return mergeEdgeCyclePairsIntoTwists(result)
+        analyzeWithRarePass(moves: moves, times: times, indices: moves.indices.map { $0 },
+                            depthOneSize: depthOneSize, timeLimit: timeLimit)
+    }
+
+    /// Wall-clock cap of the second pass — see `analyzeWithRarePass`.
+    private static let rarePassTimeLimit: TimeInterval = 0.5
+
+    /// The analysis proper: an ordinary pass, then — only when that one left a `.mistake` block
+    /// — a second pass over the whole stream that also recognizes 2e2e and 2c2c.
+    ///
+    /// Two passes rather than two more entries in the classifier because these cases are
+    /// genuinely ambiguous: any two 3-cycles through the same two pieces compose to a 2e2e, so
+    /// admitting it up front would let it swallow ordinary comms. Run this way, a solve the
+    /// ordinary pass already explains can't change at all, and the second reading is taken only
+    /// when it explains EVERYTHING (no mistake block left) — a partial improvement would be
+    /// trading one guess for another.
+    private static func analyzeWithRarePass(moves: [String], times: [Double], indices: [Int?],
+                                            depthOneSize: Int, timeLimit: TimeInterval) -> [AnalyzedAlg] {
+        let timeOfIndex = Dictionary(zip(indices, times).compactMap { i, t in i.map { ($0, t) } },
+                                     uniquingKeysWith: { first, _ in first })
+        func pass(rare: Bool, limit: TimeInterval) -> [AnalyzedAlg] {
+            var result: [AnalyzedAlg] = []
+            analyzeHelper(moves: moves, times: times, indices: indices,
+                          depthOneSize: depthOneSize, result: &result, canceledMoves: nil,
+                          deadline: Deadline(expiresAt: Date().addingTimeInterval(limit), rare: rare))
+            return splitT2CsIntoCommAndParity(mergeEdgeCyclePairsIntoTwists(result),
+                                              time: { timeOfIndex[$0] })
+        }
+        func hasMistake(_ algs: [AnalyzedAlg]) -> Bool {
+            algs.contains { if case .mistake = $0.type { return true } else { return false } }
+        }
+        let ordinary = pass(rare: false, limit: timeLimit)
+        guard hasMistake(ordinary) else { return ordinary }
+        let rare = pass(rare: true, limit: min(timeLimit, rarePassTimeLimit))
+        guard !rare.isEmpty, !hasMistake(rare) else { return ordinary }
+        // A rare case may only explain moves the ordinary pass could NOT. If it covers an alg
+        // that pass did recognize, it is that alg glued to its neighbour (two comms through the
+        // same two pieces), not a 2e2e anybody executed.
+        for alg in rare {
+            switch alg.type {
+            case .edge2e2e, .corner2c2c: break
+            default: continue
+            }
+            let covered = Set(alg.rawIndices.compactMap { $0 })
+            let swallowsKnownAlg = ordinary.contains { row in
+                if case .mistake = row.type { return false }
+                let own = row.rawIndices.compactMap { $0 }
+                return !own.isEmpty && own.allSatisfy(covered.contains)
+            }
+            if swallowsKnownAlg { return ordinary }
+        }
+        return rare
     }
 
     // MARK: - DNF re-analysis without localized extra moves
@@ -335,11 +456,8 @@ struct SolveAnalyzer {
             for m in corrMoves { check.applyMoveString(m) }
             guard check.isSolved else { continue }
 
-            var result: [AnalyzedAlg] = []
-            analyzeHelper(moves: corrMoves, times: corrTimes, indices: corrIndices,
-                          depthOneSize: depthOneSize, result: &result, canceledMoves: nil,
-                          deadline: Deadline(expiresAt: Date().addingTimeInterval(timeLimit)))
-            var algs = mergeEdgeCyclePairsIntoTwists(result)
+            var algs = analyzeWithRarePass(moves: corrMoves, times: corrTimes, indices: corrIndices,
+                                           depthOneSize: depthOneSize, timeLimit: timeLimit)
             guard !algs.isEmpty else { continue }
 
             for e in removed.sorted() { reinsertExtra(at: e, moves: moves, times: times, into: &algs) }
@@ -422,6 +540,60 @@ struct SolveAnalyzer {
         return out
     }
 
+    /// A row read as a T2C is nearly always a corner comm run into a parity alg with one
+    /// cancelled move: the two compose to exactly that state, and the analyzer's seam search only
+    /// tries a shortlist of positions, so some of those seams reach the last-resort reading. Try
+    /// every position once, and keep the T2C only when none of them yields two ordinary algs.
+    ///
+    /// A post-pass, not another search step: inside `analyzeHelper` the same check runs once per
+    /// recursive trial and eats the deadline on messy streams, which makes their reconstruction
+    /// WORSE (measured over ~7000 real solves). Here it is 18 states per position, once per row.
+    /// `time` is a raw-stream index's timestamp (rows only keep their own start and end).
+    private static func splitT2CsIntoCommAndParity(_ algs: [AnalyzedAlg],
+                                                   time: (Int) -> Double?) -> [AnalyzedAlg] {
+        algs.flatMap { alg -> [AnalyzedAlg] in
+            guard case .t2c = alg.type else { return [alg] }
+            return splitIntoCommAndParity(alg, time: time) ?? [alg]
+        }
+    }
+
+    private static func splitIntoCommAndParity(_ alg: AnalyzedAlg,
+                                               time: (Int) -> Double?) -> [AnalyzedAlg]? {
+        let n = alg.moves.count
+        guard n > 6, alg.rawIndices.count == n else { return nil }
+        func isCommAndParity(_ a: AlgType?, _ b: AlgType?) -> Bool {
+            switch (a, b) {
+            case (.cornerCycle?, .parity?), (.parity?, .cornerCycle?): return true
+            default: return false
+            }
+        }
+        var prefix = applyMoves(Array(alg.moves.prefix(3)), to: .solved)
+        for cut in 4...(n - 3) {                         // moves in the first part
+            prefix.applyMoveString(alg.moves[cut - 1])
+            for cancel in singleMoves {
+                var first = prefix
+                first.applyMoveString(cancel)
+                guard let a = detectAlgType(first), !isLastResortType(a) else { continue }
+                let restMoves = invAlg([cancel]) + alg.moves[cut...]
+                let b = detectAlgType(applyMoves(restMoves, to: .solved))
+                guard isCommAndParity(a, b), let b else { continue }
+                // Same seam convention as `applySplit`: synthetic moves carry no raw index, the
+                // appended one its alg's last timestamp, the prepended one the next alg's first.
+                let t0 = alg.rawIndices[..<cut].compactMap { $0 }.last.flatMap(time) ?? alg.startTime
+                let t1 = alg.rawIndices[cut...].compactMap { $0 }.first.flatMap(time) ?? t0
+                return [
+                    AnalyzedAlg(type: a, moves: Array(alg.moves[..<cut]) + [cancel],
+                                startTime: alg.startTime, endTime: t0, canceledMoves: cancel,
+                                rawIndices: Array(alg.rawIndices[..<cut]) + [nil]),
+                    AnalyzedAlg(type: b, moves: restMoves,
+                                startTime: t1, endTime: alg.endTime, canceledMoves: alg.canceledMoves,
+                                rawIndices: [nil] + Array(alg.rawIndices[cut...])),
+                ]
+            }
+        }
+        return nil
+    }
+
     private static func analyzeHelper(
         moves: [String],
         times: [Double],
@@ -457,14 +629,14 @@ struct SolveAnalyzer {
         // 2e2c parity signature too, so a parity-looking block is only registered whole (by the
         // parity fallback below) after the split searches found no decomposition.
         var wholeIsParity = false
-        if isKnownAlgDiff(stateCheck) {
+        if isKnownAlgDiff(stateCheck, rare: deadline.rare) {
             let forwardState = applyMoves(moves, to: .solved)
-            if let t = detectAlgType(forwardState), !isLastResortType(t) {
+            if let t = detectAlgType(forwardState, rare: deadline.rare), !isLastResortType(t) {
                 if case .parity = t {
                     wholeIsParity = true
                 } else {
                     registerSegment(moves: moves, times: times, indices: indices,
-                                    canceledMoves: canceledMoves, result: &result)
+                                    canceledMoves: canceledMoves, rare: deadline.rare, result: &result)
                     return
                 }
             }
@@ -484,7 +656,7 @@ struct SolveAnalyzer {
             .filter { $0 > 5 && $0 < cubeDiffMax.count - 5 && $0 < 20 }
             .prefix(depthOneSize)
 
-        let singleMoves = ["R","R'","R2","U","U'","U2","F","F'","F2","D","D'","D2","L","L'","L2","B","B'","B2"]
+        let singleMoves = Self.singleMoves
 
         // Depth-0: scan ALL valid split points for a clean boundary (no cancel move).
         // Pre-build prefix states of invMoves so each idx is O(1) to evaluate.
@@ -518,9 +690,10 @@ struct SolveAnalyzer {
             // dFirst = diffCounts(first part). Must look like a known alg, and the
             // forward state of the prefix must be a recognized BLD pair (prevents false
             // positives when two same-buffer cycles compose to accidentally have cp=3).
-            guard isKnownAlgDiff(dFirst) || isLTCTDiff(dFirst) else { continue }
+            guard isKnownAlgDiff(dFirst, rare: deadline.rare) || isLTCTDiff(dFirst) else { continue }
             let segForwardState = fwdPrefixStates[idx]
-            guard detectAlgType(segForwardState) != nil else { continue }
+            guard let segType = detectAlgType(segForwardState, rare: deadline.rare),
+                  isPlausibleLength(segType, Array(moves.prefix(idx + 1))) else { continue }
             // Only accept this boundary if the REMAINDER also decomposes cleanly (no mistakes).
             // Otherwise it's a false split — e.g. a genuine single LTCT whose prefix happens to
             // look like a 3-cycle but leaves an unrecognizable tail. Trial-analyze, then commit.
@@ -539,13 +712,13 @@ struct SolveAnalyzer {
                     continue
                 }
                 registerSegment(moves: seg, times: segTimes, indices: segIndices,
-                                canceledMoves: nil, result: &result)
+                                canceledMoves: nil, rare: deadline.rare, result: &result)
                 result.append(contentsOf: trial)
             } else {
                 // Deadline passed: accept the boundary on the cheap checks alone (pre-validation
                 // behavior) instead of trial-analyzing the remainder yet again.
                 registerSegment(moves: seg, times: segTimes, indices: segIndices,
-                                canceledMoves: nil, result: &result)
+                                canceledMoves: nil, rare: deadline.rare, result: &result)
                 analyzeHelper(moves: rest, times: restTimes, indices: restIndices,
                               depthOneSize: depthOneSize,
                               result: &result, canceledMoves: nil, deadline: deadline)
@@ -563,7 +736,7 @@ struct SolveAnalyzer {
         func validCancelSplit(_ idx: Int, _ cancelParts: [String]) -> Bool {
             var segState = fwdPrefixStates[idx]
             for m in cancelParts { segState.applyMoveString(m) }
-            guard let t = detectAlgType(segState), !isLastResortType(t) else { return false }
+            guard let t = detectAlgType(segState, rare: deadline.rare), !isLastResortType(t) else { return false }
             // A parity-signature block must not be split as a corner comm with 2+ cancelled
             // moves: some single parity algs (e.g. UF-UR UFR-UBL,
             // R' D' R U2 R' D F R2 U' R' U' R U R' F' R U R' U) falsely decompose exactly that
@@ -592,7 +765,7 @@ struct SolveAnalyzer {
         if !deadline.expired,
            let (splitIdx, cm, d) = searchDepth1(moves: moves, invMoves: invMoves, invState: invState,
                                                  searchIndexes: Array(searchIndexes), singleMoves: singleMoves,
-                                                 accept: validCancelSplit) {
+                                                 deadline: deadline, accept: validCancelSplit) {
             applySplit(moves: moves, times: times, indices: indices, splitIdx: splitIdx, cancelParts: [cm], depth: d,
                        depthOneSize: depthOneSize, result: &result, deadline: deadline)
             return
@@ -600,7 +773,7 @@ struct SolveAnalyzer {
         if !deadline.expired,
            let (splitIdx, cm1, cm2, d) = searchDepth2(moves: moves, invMoves: invMoves, invState: invState,
                                                        searchIndexes: Array(searchIndexes), singleMoves: singleMoves,
-                                                       accept: validCancelSplit) {
+                                                       deadline: deadline, accept: validCancelSplit) {
             applySplit(moves: moves, times: times, indices: indices, splitIdx: splitIdx, cancelParts: [cm1, cm2], depth: d,
                        depthOneSize: depthOneSize, result: &result, deadline: deadline)
             return
@@ -620,14 +793,15 @@ struct SolveAnalyzer {
         // probes stop then), which restores the cheap pre-validation behavior for parity.
         if wholeIsParity {
             registerSegment(moves: moves, times: times, indices: indices,
-                            canceledMoves: canceledMoves, result: &result)
+                            canceledMoves: canceledMoves, rare: deadline.rare, result: &result)
             return
         }
 
         // LTCT fallback — reached only when neither a clean boundary (depth-0) nor a validated
         // cancel split exists, so this really is a single LTCT.
         if isLTCTDiff(stateCheck) {
-            result.append(AnalyzedAlg(type: .ltct, moves: moves,
+            let type = detectT2C(applyMoves(moves, to: .solved)) ?? .ltct
+            result.append(AnalyzedAlg(type: type, moves: moves,
                                       startTime: times.first ?? 0, endTime: times.last ?? 0,
                                       canceledMoves: canceledMoves, rawIndices: indices))
             return
@@ -635,12 +809,13 @@ struct SolveAnalyzer {
 
         // Outside-buffer closed-cycle fallback — same policy as LTCT: only believe the user
         // solved a closed cycle outside every declared buffer as one alg once no decomposition
-        // into buffer-anchored algs was found.
-        if isKnownAlgDiff(stateCheck) {
+        // into buffer-anchored algs was found. (In the rare pass, 2e2e / 2c2c land here too.)
+        if isKnownAlgDiff(stateCheck, rare: deadline.rare) {
             let forwardState = applyMoves(moves, to: .solved)
-            if let t = detectAlgType(forwardState), isLastResortType(t) {
+            if let t = detectAlgType(forwardState, rare: deadline.rare), isLastResortType(t),
+               isPlausibleLength(t, moves) {
                 registerSegment(moves: moves, times: times, indices: indices,
-                                canceledMoves: canceledMoves, result: &result)
+                                canceledMoves: canceledMoves, rare: deadline.rare, result: &result)
                 return
             }
         }
@@ -650,14 +825,14 @@ struct SolveAnalyzer {
         // validated pass deliberately skips.
         if let (splitIdx, cm, d) = searchDepth1(moves: moves, invMoves: invMoves, invState: invState,
                                                  searchIndexes: Array(searchIndexes), singleMoves: singleMoves,
-                                                 accept: { _, _ in true }) {
+                                                 deadline: deadline, accept: { _, _ in true }) {
             applySplit(moves: moves, times: times, indices: indices, splitIdx: splitIdx, cancelParts: [cm], depth: d,
                        depthOneSize: depthOneSize, result: &result, deadline: deadline)
             return
         }
         if let (splitIdx, cm1, cm2, d) = searchDepth2(moves: moves, invMoves: invMoves, invState: invState,
                                                        searchIndexes: Array(searchIndexes), singleMoves: singleMoves,
-                                                       accept: { _, _ in true }) {
+                                                       deadline: deadline, accept: { _, _ in true }) {
             applySplit(moves: moves, times: times, indices: indices, splitIdx: splitIdx, cancelParts: [cm1, cm2], depth: d,
                        depthOneSize: depthOneSize, result: &result, deadline: deadline)
             return
@@ -684,6 +859,7 @@ struct SolveAnalyzer {
     private static func searchDepth1(
         moves: [String], invMoves: [String], invState: CubeState,
         searchIndexes: [Int], singleMoves: [String],
+        deadline: Deadline,
         accept: (Int, [String]) -> Bool
     ) -> (idx: Int, cancelMove: String, depth: Int)? {
         for idx in searchIndexes {
@@ -694,7 +870,7 @@ struct SolveAnalyzer {
                 var testState = baseState
                 testState.applyMoveString(m)
                 let d = jsDiff(invState, testState)
-                if (isKnownAlgDiff(d) || isLTCTDiff(d)) && accept(idx, [m]) {
+                if (isKnownAlgDiff(d, rare: deadline.rare) || isLTCTDiff(d)) && accept(idx, [m]) {
                     return (idx, m, 1)
                 }
             }
@@ -735,7 +911,7 @@ struct SolveAnalyzer {
                         var s3 = s2
                         s3.applyMoveString(m3)
                         let d = jsDiff(invState, s3)
-                        if (isKnownAlgDiff(d) || isLTCTDiff(d)) && accept(idx, [m1, m2, m3]) {
+                        if (isKnownAlgDiff(d, rare: deadline.rare) || isLTCTDiff(d)) && accept(idx, [m1, m2, m3]) {
                             return (idx, m1, m2, m3, 3)
                         }
                     }
@@ -750,6 +926,7 @@ struct SolveAnalyzer {
     private static func searchDepth2(
         moves: [String], invMoves: [String], invState: CubeState,
         searchIndexes: [Int], singleMoves: [String],
+        deadline: Deadline,
         accept: (Int, [String]) -> Bool
     ) -> (idx: Int, m1: String, m2: String, depth: Int)? {
         for idx in searchIndexes {
@@ -763,7 +940,7 @@ struct SolveAnalyzer {
                     var s2 = s1
                     s2.applyMoveString(m2)
                     let d = jsDiff(invState, s2)
-                    if (isKnownAlgDiff(d) || isLTCTDiff(d)) && accept(idx, [m1, m2]) {
+                    if (isKnownAlgDiff(d, rare: deadline.rare) || isLTCTDiff(d)) && accept(idx, [m1, m2]) {
                         return (idx, m1, m2, 2)
                     }
                 }
@@ -806,7 +983,7 @@ struct SolveAnalyzer {
 
         let cancelLabel = cancelParts.joined(separator: " ")
         registerSegment(moves: segMoves, times: segTimes, indices: segIndices,
-                        canceledMoves: cancelLabel, result: &result)
+                        canceledMoves: cancelLabel, rare: deadline.rare, result: &result)
 
         let restMoves = Array(newMoves.dropFirst(segEnd))
         let restTimes = Array(newTimes.dropFirst(segEnd))
@@ -821,11 +998,12 @@ struct SolveAnalyzer {
     private static func registerSegment(
         moves: [String], times: [Double], indices: [Int?],
         canceledMoves: String?,
+        rare: Bool,
         result: inout [AnalyzedAlg]
     ) {
         // Detect from forward state (applying moves to solved), same as JS identityCube after BLDStateRegister
         let forwardState = applyMoves(moves, to: .solved)
-        let algType = detectAlgType(forwardState) ?? .mistake
+        let algType = detectAlgType(forwardState, rare: rare) ?? .mistake
         result.append(AnalyzedAlg(
             type: algType, moves: moves,
             startTime: times.first ?? 0, endTime: times.last ?? 0,

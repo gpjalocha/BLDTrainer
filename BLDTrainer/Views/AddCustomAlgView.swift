@@ -12,10 +12,12 @@ import Combine
 /// save as the case's main alg or as an alternative, which injects it into the lookup tables
 /// (see `UserCustomAlgStore`).
 ///
-/// With `capturedMoves` supplied the execute phase is skipped: a training session already
-/// watched the user perform this exact alg (`AlgDatabase.TrainingUnknownAlg` — an execution
-/// no published alg explains), so re-turning it on the cube would only risk a different
-/// stream. Everything after the grip step is identical.
+/// With `capturedMoves` supplied the execute phase is skipped: the app already watched the user
+/// perform this exact alg — in a training session or a solve, where an execution no published
+/// alg explains is recorded by itself (`UserCustomAlgStore.recordUnspelled`) — so re-turning it
+/// on the cube would only risk a different stream, and no cube is needed at all. Everything
+/// after the grip step is identical; saving replaces the recorded guess, and the grip step
+/// offers to throw that guess away instead.
 struct AddCustomAlgView: View {
     /// The case state the alg must produce from solved (finish detection compares to this).
     let target: CubeState
@@ -24,7 +26,8 @@ struct AddCustomAlgView: View {
     /// nil = capture the alg from the cube; non-nil = an already-recorded execution to spell
     /// out (reduced by the chord engine, so `R R' R` / `U' U'` arrive as `R` / `U2`).
     var capturedMoves: [String]? = nil
-    let bluetooth: BluetoothManager
+    /// Only needed to capture, i.e. without `capturedMoves`.
+    let bluetooth: BluetoothManager?
     var onSaved: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
@@ -83,9 +86,19 @@ struct AddCustomAlgView: View {
         // A case that already has a main alg is getting a second one far more often than a
         // replacement — start on "Alternative" there, on "Main alg" when there is none.
         .onAppear {
-            saveAsMain = UserAlgStore.shared.mainAlg(forCase: AlgDatabase.stateKey(target)) == nil
+            let main = UserAlgStore.shared.mainAlg(forCase: AlgDatabase.stateKey(target))
+            // A recorded guess that is already the main alg is being corrected, not joined.
+            saveAsMain = main == nil || main == recordedGuess?.display
         }
         .onDisappear { moveSub?.cancel() }
+    }
+
+    /// The auto-recorded entry these captured moves belong to, if that is what is being spelled.
+    private var recordedGuess: CustomAlgEntry? {
+        guard let capturedMoves else { return nil }
+        let key = RawMoveKey.canonical(capturedMoves).key
+        return UserCustomAlgStore.shared.unspelled(forState: AlgDatabase.stateKey(target))
+            .first { $0.rawKey == key }
     }
 
     // MARK: Phase A — grip orientation
@@ -123,7 +136,7 @@ struct AddCustomAlgView: View {
 
             if let moves = capturedMoves {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Recorded during training")
+                    Text("What the cube recorded")
                         .font(.caption).foregroundColor(.secondary)
                     Text(CustomAlgSpelling.reduceChords(moves)
                         .map { $0.joined(separator: " ") }.joined(separator: "  "))
@@ -141,8 +154,16 @@ struct AddCustomAlgView: View {
                     Text("Continue").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                if let guess = recordedGuess {
+                    Button("Don't keep this alg", role: .destructive) {
+                        UserCustomAlgStore.shared.discard(guess)
+                        onSaved?()
+                        dismiss()
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             } else {
-                if !bluetooth.isCubeConnected {
+                if !isCubeConnected {
                     Text("Connect a cube first (Connect tab).")
                         .font(.footnote).foregroundColor(.orange)
                 }
@@ -153,7 +174,7 @@ struct AddCustomAlgView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!bluetooth.isCubeConnected)
+                .disabled(!isCubeConnected)
             }
         }
     }
@@ -344,7 +365,9 @@ struct AddCustomAlgView: View {
 
     // MARK: Flow
 
-    /// Skip the capture phase with an execution the app already recorded (training session).
+    private var isCubeConnected: Bool { bluetooth?.isCubeConnected == true }
+
+    /// Skip the capture phase with an execution the app already recorded.
     private func useCapturedMoves(_ moves: [String]) {
         captured = moves
         tracked = target
@@ -354,7 +377,7 @@ struct AddCustomAlgView: View {
     private func startCapture() {
         resetCapture()
         phase = .execute
-        moveSub = bluetooth.movePublisher.sink { event in
+        moveSub = bluetooth?.movePublisher.sink { event in
             guard phase == .execute else { return }
             captured.append(event.moveString)
             tracked.applyMoveString(event.moveString)

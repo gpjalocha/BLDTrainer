@@ -33,12 +33,14 @@ struct TrainingMenuView: View {
     @AppStorage("trainingMenu.mode") private var trainingMode: TrainingConfig.TrainingMode = .single
     @State private var ltctSubsets: Set<String> = ["UU", "UD", "DU", "DD"]
     @State private var twistSubsets: Set<String> = ["UU", "UD", "DD"]
+    @State private var t2cSubsets: Set<String> = ["UU", "UD", "DD"]
     @AppStorage("trainingMenu.paritySwap") private var paritySwap: String = "UF-UR"
     // Alg-table selections (LTCT / 3-twist / parity): every case starts selected. LTCT keeps
     // state for ALL subsets so toggling a subset off and back on restores that subset's row
     // selections; parity likewise keeps one letter set across buffer/swap changes (letters are
     // shared between the tables, so a deselection survives switching swap and back).
     @State private var selectedLTCTPairs: Set<String> = PairSeeds.ltct
+    @State private var selectedT2CPairs: Set<String> = PairSeeds.t2c
     @State private var selected3TwistPairs: Set<String> = PairSeeds.twist3
     @State private var selected2TwistPairs: Set<String> = PairSeeds.twist2
     @State private var selectedEdgeTwistPairs: Set<String> = PairSeeds.edgeTwist
@@ -97,6 +99,7 @@ struct TrainingMenuView: View {
     /// them off a `static let` costs a retain.
     private enum PairSeeds {
         static let ltct = Set(BLDPairGenerator.generateLTCTCases().map(\.pair))
+        static let t2c = Set(BLDPairGenerator.generateT2CCases().map(\.pair))
         static let twist3 = Set(BLDPairGenerator.generateCorner3TwistCases().map(\.pair))
         static let twist2 = Set(BLDPairGenerator.generateCorner2TwistCases().map(\.pair))
         static let edgeTwist = Set(BLDPairGenerator.generateEdgeTwistCases().map(\.pair))
@@ -111,12 +114,12 @@ struct TrainingMenuView: View {
     private let thresholds = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5]
     private let maxRepeatsOptions = [1, 2, 3, 4, 5]
     private let allLTCTSubsets = ["UU", "UD", "DU", "DD"]
-    // The two twisted corners are unordered, so there is no "DU" (unlike LTCT, where the
+    // The two twisted (T2C: swapped) corners are unordered, so there is no "DU" (unlike LTCT, where the
     // first letter is the last corner target and the second the twisted corner).
     private let allTwistSubsets = ["UU", "UD", "DD"]
     private let typeOptions: [(label: String, type: PieceType)] = [
-        ("Corners", .corner), ("Edges", .edge), ("LTCT", .ltct), ("Parity", .parity),
-        ("3-Twist", .corner3Twist), ("2-Twist", .corner2Twist), ("E-Flip", .edgeTwist)
+        ("Corners", .corner), ("Edges", .edge), ("LTCT", .ltct), ("T2C", .t2c),
+        ("Parity", .parity), ("3-Twist", .corner3Twist), ("2-Twist", .corner2Twist), ("E-Flip", .edgeTwist)
     ]
 
     // The user's buffer lists (Settings tab), in preferred execution order.
@@ -125,7 +128,8 @@ struct TrainingMenuView: View {
     }
 
     private var availableFirstTargets: [String] {
-        let type: PieceType = (pieceType == .ltct || pieceType == .corner3Twist) ? .corner : pieceType
+        let type: PieceType = (pieceType == .ltct || pieceType == .t2c || pieceType == .corner3Twist)
+            ? .corner : pieceType
         let map = LetterStickers.letterMap(for: buffer, type: type)
         return Array(map.keys).sorted()
     }
@@ -133,6 +137,10 @@ struct TrainingMenuView: View {
     /// Table rows for the current LTCT subset selection.
     private var visibleLTCTPairs: [String] {
         BLDPairGenerator.generateLTCTCases(subsets: ltctSubsets).map(\.pair).sorted()
+    }
+
+    private var visibleT2CPairs: [String] {
+        BLDPairGenerator.generateT2CCases(subsets: t2cSubsets).map(\.pair).sorted()
     }
 
     /// Table rows for the current twist subset selection.
@@ -187,6 +195,7 @@ struct TrainingMenuView: View {
     private var selectedVisiblePairs: [String] {
         switch pieceType {
         case .ltct:         return visibleLTCTPairs.filter(selectedLTCTPairs.contains)
+        case .t2c:          return visibleT2CPairs.filter(selectedT2CPairs.contains)
         case .corner3Twist: return visible3TwistPairs.filter(selected3TwistPairs.contains)
         case .corner2Twist: return visible2TwistPairs.filter(selected2TwistPairs.contains)
         case .edgeTwist:    return allEdgeTwistPairs.filter(selectedEdgeTwistPairs.contains)
@@ -214,7 +223,7 @@ struct TrainingMenuView: View {
     /// selection keeps the common all-selected case an empty string, and a case added by a
     /// later build (or a letter that becomes valid) simply shows up selected.
     private enum PersistedSet: String, CaseIterable {
-        case ltctSubsets, twistSubsets, ltct, twist3, twist2, edgeTwist, parity
+        case ltctSubsets, twistSubsets, t2cSubsets, ltct, t2c, twist3, twist2, edgeTwist, parity
         case cornerPairs, edgePairs
 
         var key: String { "trainingMenu.deselected.\(rawValue)" }
@@ -222,8 +231,9 @@ struct TrainingMenuView: View {
         var seed: Set<String> {
             switch self {
             case .ltctSubsets:  return ["UU", "UD", "DU", "DD"]
-            case .twistSubsets: return ["UU", "UD", "DD"]
+            case .twistSubsets, .t2cSubsets: return ["UU", "UD", "DD"]
             case .ltct:         return PairSeeds.ltct
+            case .t2c:          return PairSeeds.t2c
             case .twist3:       return PairSeeds.twist3
             case .twist2:       return PairSeeds.twist2
             case .edgeTwist:    return PairSeeds.edgeTwist
@@ -238,7 +248,9 @@ struct TrainingMenuView: View {
         switch set {
         case .ltctSubsets:  return $ltctSubsets
         case .twistSubsets: return $twistSubsets
+        case .t2cSubsets:   return $t2cSubsets
         case .ltct:         return $selectedLTCTPairs
+        case .t2c:          return $selectedT2CPairs
         case .twist3:       return $selected3TwistPairs
         case .twist2:       return $selected2TwistPairs
         case .edgeTwist:    return $selectedEdgeTwistPairs
@@ -257,7 +269,7 @@ struct TrainingMenuView: View {
             let deselected = Set(raw.split(separator: ",").map(String.init))
             let restored = set.seed.subtracting(deselected)
             // The subset chips keep at least one subset on; never restore an empty one.
-            if (set == .ltctSubsets || set == .twistSubsets) && restored.isEmpty { continue }
+            if [.ltctSubsets, .twistSubsets, .t2cSubsets].contains(set) && restored.isEmpty { continue }
             setBinding(set).wrappedValue = restored
         }
     }
@@ -300,7 +312,7 @@ struct TrainingMenuView: View {
                 // Connection warning (isolated so only this trivial view observes bluetooth)
                 ConnectionWarningSection()
 
-                // Training type — chip grid (7 types no longer fit a segmented picker)
+                // Training type — chip grid (8 types no longer fit a segmented picker)
                 Section("Training Type") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 8) {
                         ForEach(typeOptions, id: \.type) { option in
@@ -351,6 +363,23 @@ struct TrainingMenuView: View {
                     sessionSettingsSection(total: selectedCount(pairs, in: selectedLTCTPairs))
                     algTableSection(pairs: pairs, selection: $selectedLTCTPairs,
                                     category: "LTCT")
+                } else if pieceType == .t2c {
+                    let pairs = visibleT2CPairs
+                    Section {
+                        subsetButtons(options: allTwistSubsets, selection: $t2cSubsets)
+                    } header: {
+                        HStack(spacing: 5) {
+                            Text("T2C Subsets")
+                            HelpIcon(title: "T2C", text: "Twisted 2-corner: UF and UR swapped, "
+                                     + "two other corners swapped, and the buffer (UFR) home but "
+                                     + "twisted.\n\nThe letters are the three targets you shoot: "
+                                     + "the first corner, the second corner, then back to the "
+                                     + "first corner at another sticker.")
+                        }
+                    }
+
+                    sessionSettingsSection(total: selectedCount(pairs, in: selectedT2CPairs))
+                    algTableSection(pairs: pairs, selection: $selectedT2CPairs, category: "T2C")
                 } else if pieceType == .corner3Twist {
                     // No buffer/firstTarget/mode config needed — always UFR buffer
                     let pairs = visible3TwistPairs
@@ -485,7 +514,9 @@ struct TrainingMenuView: View {
             .onChange(of: trainingMode) { _ in normalizeCaseCount() }
             .onChange(of: ltctSubsets) { _ in normalizeCaseCount(); persistSet(.ltctSubsets) }
             .onChange(of: twistSubsets) { _ in normalizeCaseCount(); persistSet(.twistSubsets) }
+            .onChange(of: t2cSubsets) { _ in normalizeCaseCount(); persistSet(.t2cSubsets) }
             .onChange(of: selectedLTCTPairs) { _ in persistSet(.ltct) }
+            .onChange(of: selectedT2CPairs) { _ in persistSet(.t2c) }
             .onChange(of: selected3TwistPairs) { _ in persistSet(.twist3) }
             .onChange(of: selected2TwistPairs) { _ in persistSet(.twist2) }
             .onChange(of: selectedEdgeTwistPairs) { _ in persistSet(.edgeTwist) }
@@ -1015,9 +1046,9 @@ struct TrainingMenuView: View {
             // (order-dependent) one.
             buffer: {
                 switch pieceType {
-                case .ltct, .corner3Twist, .corner2Twist: return "UFR"
-                case .edgeTwist:                          return "UF"
-                default:                                  return buffer
+                case .ltct, .t2c, .corner3Twist, .corner2Twist: return "UFR"
+                case .edgeTwist:                                return "UF"
+                default:                                        return buffer
                 }
             }(),
             firstTarget: firstTarget,
@@ -1032,6 +1063,7 @@ struct TrainingMenuView: View {
             maxRepeats: maxRepeats,
             ltctSubsets: ltctSubsets,
             twistSubsets: twistSubsets,
+            t2cSubsets: t2cSubsets,
             paritySwap: paritySwap,
             parityOrder: settings.solveOrder,
             // Marathon has no case table, so learning mode never applies there even if the
@@ -1041,6 +1073,7 @@ struct TrainingMenuView: View {
             selectedPairs: {
                 switch pieceType {
                 case .ltct:         return selectedLTCTPairs
+                case .t2c:          return selectedT2CPairs
                 case .corner3Twist: return selected3TwistPairs
                 case .corner2Twist: return selected2TwistPairs
                 case .edgeTwist:    return selectedEdgeTwistPairs
@@ -1107,8 +1140,9 @@ struct CaseAlgSheetInfo: Identifiable {
 /// alg first with an orange star, then any alternatives. Tapping a row makes that alg the main
 /// one; its context menu adds/removes it as an alternative (an alg the user also performs for
 /// this case) and copies it.
-/// When a training session recorded an execution it couldn't attribute (several published algs
-/// with identical outer moves), that question is asked first, above the full list.
+/// Questions only the user can answer come first, above the full list: an execution that matched
+/// several published algs (which one was it?), and a new alg recorded from a solve or a training
+/// session (how were its moves turned?).
 struct CaseAlgSheet: View {
     let info: CaseAlgSheetInfo
     /// Cube to capture a custom alg on; nil hides the "Add" button (the Stats tab deliberately
@@ -1120,17 +1154,24 @@ struct CaseAlgSheet: View {
     @State private var algs: [AlgDatabase.CaseAlg]?
     @State private var showAddAlg = false
     @State private var showNoCube = false
+    /// Non-nil = the spelling flow is up for an auto-recorded alg.
+    @State private var spelling: CustomAlgEntry?
 
     private var caseKey: String { AlgDatabase.stateKey(info.state) }
 
     /// Db order with the user's own algs hoisted to the front: main first, then alternatives
-    /// in the order they were recorded.
+    /// in the order they were recorded. One the db has no entry for is listed all the same:
+    /// earlier versions filed some executions as "x2 <alg> x2", which is nobody's published
+    /// text, and dropping those here made a "recorded" alg impossible to find.
     private func displayOrder(_ algs: [AlgDatabase.CaseAlg],
                               main: String?, alternatives: [String]) -> [AlgDatabase.CaseAlg] {
         let mine = (main.map { [$0] } ?? []) + alternatives
         guard !mine.isEmpty else { return algs }
         let rank = Dictionary(uniqueKeysWithValues: mine.enumerated().map { ($0.element, $0.offset) })
-        let hoisted = mine.compactMap { alg in algs.first { $0.display == alg } }
+        let hoisted = mine.map { alg in
+            algs.first { $0.display == alg }
+                ?? AlgDatabase.CaseAlg(display: alg, table: info.preferred)
+        }
         return hoisted + algs.filter { rank[$0.display] == nil }
     }
 
@@ -1138,7 +1179,7 @@ struct CaseAlgSheet: View {
         NavigationStack {
             Group {
                 if let algs {
-                    if algs.isEmpty {
+                    if algs.isEmpty, userAlgs.allAlgs(forCase: caseKey).isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "questionmark.circle")
                                 .font(.largeTitle)
@@ -1153,6 +1194,7 @@ struct CaseAlgSheet: View {
                         let main = userAlgs.mainAlg(forCase: caseKey)
                         let alternatives = userAlgs.alternatives(forCase: caseKey)
                         List {
+                            newAlgSection
                             pendingChoiceSection
                             Section {
                                 ForEach(displayOrder(algs, main: main,
@@ -1245,10 +1287,47 @@ struct CaseAlgSheet: View {
                 }
             }
         }
+        .sheet(item: $spelling) { entry in
+            AddCustomAlgView(target: info.state, preferred: info.preferred,
+                             capturedMoves: entry.executedMoves, bluetooth: bluetooth) {
+                Task { await loadAlgs() }
+            }
+        }
         .alert("No Cube Connected", isPresented: $showNoCube) {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Connect a cube (Connect tab) to record your own alg.")
+        }
+    }
+
+    /// Algs recorded from the user's own executions that they haven't spelled out yet.
+    @ViewBuilder
+    private var newAlgSection: some View {
+        let unspelled = customAlgs.unspelled(forState: caseKey)
+        if !unspelled.isEmpty {
+            Section {
+                ForEach(unspelled) { entry in
+                    Button { spelling = entry } label: {
+                        HStack {
+                            Text(entry.display)
+                                .font(.subheadline.monospaced())
+                                .foregroundColor(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.bold())
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Label("How did you turn it?", systemImage: "questionmark.circle.fill")
+                    .foregroundColor(.orange)
+            } footer: {
+                Text("You executed this and it isn't in the alg database, so it was saved as "
+                     + "your own alg. The cube can't tell slices and wides from outer turns. "
+                     + "Tap it to spell it out, or to remove it.")
+            }
         }
     }
 
